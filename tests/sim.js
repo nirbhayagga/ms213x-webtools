@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: MIT
+//
+// Simulated cards for the tests, after tests/flash_tool_test.c of open-ms2130: a flash array,
+// the HID ops of the slow protocol, and in front of it a HIDDevice as WebHID gives one, which
+// plays the HID class driver (a report must fit the card's report descriptor).
+
+export const VID = 0x345f;
+export const SERIAL_ADDR = 0xfc40;
+export const CATCH_ADDR = 0xf6e3; // the hand-over catch a restart needs, as a CODE address
+export const CATCH_CODE = [0x90, 0xff, 0xff, 0x74, 0x01, 0xf0, 0x80, 0xfe];
+
+function domError(name, message) {
+  const e = new Error(message);
+  e.name = name;
+  return e;
+}
+
+/**
+ * kind:
+ *   'open'   open-ms2130: report ID 1, keeps the MS2131 serial number over an erase
+ *   'stock'  stock firmware of the MS2130 / MS2131: no report ID, an erase takes the serial too
+ *   'old'    open-ms2130 from before the report ID fix: declares ID 1, answers zeros
+ * A card whose flash has no header page starts as the ROM loader 534d:2130 (no report ID)
+ * after replug(), whatever kind it is.
+ *
+ * open-ms2130 also answers status pages (A1) and, from status protocol 19 on an MS2131, the
+ * restart through the ROM's flash loader (A4 go 'L' 'D', hid_handle_reload in src/usb_hid.c):
+ *   proto         the status protocol version it reports (page 4 d0)
+ *   reload        page 4 d4 bit 2, "this build can restart"; default: only on an MS2131
+ *   ff10          the register the firmware looks at; anything but 2 gives result 5
+ *   reloadResult  null = decide as the firmware does, else answer with this result code
+ *   returns       what a restart ends in: 'firmware' (as replug()), 'rom' (the loader did not
+ *                 accept the image), 'never' (off USB for good), 'stays' (it does not leave)
+ * A card on a SimHid leaves and comes back there; without one it just stops answering.
+ */
+export class SimCard {
+  constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2131, ff10 = 2,
+    reloadResult = null, returns = 'firmware' } = {}) {
+    this.boardPid = pid;
+    this.kind = kind;
+    this.rom = rom;
+    this.proto = proto;
+    this.reload = reload;
+    this.ff10 = ff10;
+    this.reloadResult = reloadResult;
+    this.returns = returns;
+    this.build = { id: 0x6bff1cea, count: 412 };
+    this.statusReads = 0;
+    this.reloadOps = []; // the go byte of every A4 report that arrived, whatever came of it
+    this.armed = false; // agreed to restart; leaves when the answer has been read
+    this.restarts = 0;
+    this.bus = null; // the SimHid this card is plugged into
+    this.flash = new Uint8Array(0x20000).fill(0x55);
+    this.resp = new Uint8Array(8);
+    this.pageBuf = new Uint8Array(256);
+    this.pageNo = 0;
+    this.pagePos = 0;
+    this.erases = 0;
+    this.writes = 0;
+    this.programmed = []; // page numbers, in the order they were written
+    this.breakAt = 0; // the cable is pulled when this many pages have been written (0 = never)
+    this.busy = 0; // the last page reads as not yet erased this many times
+    this.early = 0; // pages programmed while the erase was still busy
+    this.unplugged = false;
+    this.badReports = 0; // reports the class driver refused
+    this.replyWithId = false; // receiveFeatureReport puts the report ID in front, as some browsers do
+  }
+
+  get vid() { return this.rom ? 0x534d : VID; }
+  get pid() { return this.rom ? 0x2130 : this.boardPid; }
+  get s() { return !this.rom && (this.boardPid === 0x2132 || this.boardPid === 1); }
+  /** What the report descriptor declares */
+  get reportId() { return this.rom ? 0 : this.s || this.kind === 'open' || this.kind === 'old' ? 1 : 0; }
+  get keepsSerial() { return !this.rom && this.kind === 'open'; }
+
+  /** Put an image in the flash as if it had been written and booted */
+  load(bytes) {
+    this.flash.fill(0xff);
+    this.flash.set(bytes);
+    return this;
+  }
+
+  untouched() { return this.erases === 0 && this.writes === 0; }
+
+  /** Unplug and plug in again: the ROM loader starts unless there is a header page */
+  replug() {
+    this.unplugged = false;
+    this.rom = !(this.flash[0] === 0x3c && this.flash[1] === 0xc3);
+    this.resp.fill(0);
+    this.pagePos = 0;
+    return this;
+  }
+
+  #erase() {
+    const serial = this.flash.slice(SERIAL_ADDR, SERIAL_ADDR + 8);
+    this.flash.fill(0xff);
+    if (this.keepsSerial) this.flash.set(serial, SERIAL_ADDR);
+    this.erases++;
+  }
+
+  #program(page, d) {
+    if (this.busy) this.early++;
+    if (this.breakAt && this.writes === this.breakAt) {
+      this.unplugged = true;
+      throw domError('NotAllowedError', 'Failed to write the feature report.');
+    }
+    for (let i = 0; i < 256; i++) this.flash[page * 256 + i] &= d[i];
+    this.writes++;
+    this.programmed.push(page);
+  }
+
+  /** What the firmware would answer to A4 go 'L' 'D' (reload_check) */
+  #reloadCheck(d) {
+    if (this.reloadResult !== null) return this.reloadResult;
+    if (d[1] > 1 || d[2] !== 0x4c || d[3] !== 0x44) return 2;
+    if (this.boardPid !== 0x2131 || !this.reload) return 1;
+    if (this.ff10 !== 2) return 5;
+    if (this.flash[0] !== 0x3c || this.flash[1] !== 0xc3) return 3;
+    if (((this.flash[2] << 8) | this.flash[3]) < CATCH_ADDR + CATCH_CODE.length) return 4;
+    for (let i = 0; i < CATCH_CODE.length; i++) if (this.flash[0x30 + CATCH_ADDR + i] !== CATCH_CODE[i]) return 4;
+    return 0;
+  }
+
+  /** The ops only open-ms2130 has: status pages and the restart */
+  #openOp(d) {
+    if (d[0] === 0xa1) {
+      this.statusReads++;
+      this.resp.fill(0);
+      this.resp[0] = 0xa1;
+      this.resp[1] = d[1];
+      if (d[1] === 4) {
+        this.resp[2] = this.proto;
+        this.resp[3] = 18;
+        this.resp[6] = 0x02 | (this.reload ? 0x04 : 0);
+      } else if (d[1] === 11) {
+        for (let i = 0; i < 4; i++) this.resp[2 + i] = (this.build.id >>> (8 * i)) & 0xff;
+        this.resp[6] = this.build.count & 0xff;
+        this.resp[7] = this.build.count >> 8;
+      }
+      return;
+    }
+    if (this.proto < 19) return; // firmware from before the op leaves the last answer as it is
+    const r = this.#reloadCheck(d);
+    this.resp.fill(0);
+    this.resp[0] = 0xa4;
+    this.resp[1] = d[1];
+    this.resp[2] = r;
+    if (r === 0 && d[1] === 1) this.armed = true;
+  }
+
+  /** The host has read the answer: the restart runs */
+  #leave() {
+    this.armed = false;
+    this.restarts++;
+    if (this.returns === 'stays') return;
+    this.unplugged = true;
+    this.bus?.left(this);
+  }
+
+  /** SET_REPORT(feature) with the bytes that go over the wire */
+  setReport(wire) {
+    if (this.unplugged) throw domError('NotAllowedError', 'Failed to write the feature report.');
+    if (this.kind === 'old' && !this.rom) return; // takes the ID for the op code
+    const id = this.reportId;
+    if (wire.length !== 8 + id || (id && wire[0] !== 1)) throw domError('NotAllowedError', 'Failed to write the feature report.');
+    const d = wire.subarray(id);
+    this.armed = false; // any other SET_REPORT before the answer is read calls a restart off
+    if (d[0] === 0xa4) this.reloadOps.push(d[1]);
+    if (this.kind === 'open' && !this.rom && !this.s && (d[0] === 0xa1 || d[0] === 0xa4)) return this.#openOp(d);
+    if (d[0] === 0xfe) {
+      this.#erase();
+      if (this.busy) this.flash[0xffff] = 0; // first page blank, last page still busy
+    }
+    if ((d[0] === 0xf7 || d[0] === 0xf8) && d[1]) {
+      this.pageNo = (d[2] << 8) | d[3];
+      this.pagePos = 0;
+      if (d[0] === 0xf7) {
+        if (this.pageNo === 255 && this.busy && !--this.busy) this.flash[0xffff] = 0xff;
+        this.pageBuf.set(this.flash.subarray(this.pageNo * 256, this.pageNo * 256 + 256));
+      }
+    } else if (d[0] === 0xf7) {
+      this.resp.set(this.pageBuf.subarray(d[6], d[6] + 8));
+    } else if (d[0] === 0xf8) {
+      for (let i = 2; i < 8 && this.pagePos < 256; i++) this.pageBuf[this.pagePos++] = d[i];
+      if (this.pagePos === 256) {
+        this.pagePos = 257; // one program per page command
+        this.#program(this.pageNo, this.pageBuf);
+      }
+    }
+  }
+
+  /** GET_REPORT(feature): the bytes that come over the wire */
+  getReport() {
+    if (this.unplugged) throw domError('NotAllowedError', 'Failed to receive the feature report.');
+    const id = this.reportId;
+    const wire = new Uint8Array(8 + id);
+    if (this.kind === 'old' && !this.rom) return wire;
+    wire[0] = id;
+    wire.set(this.resp, id);
+    if (this.armed) this.#leave();
+    return wire;
+  }
+
+  /** A new connection to the card, as navigator.hid.requestDevice() would return it */
+  hidDevice() {
+    return new SimHidDevice(this);
+  }
+}
+
+/** The part of WebHID's HIDDevice that src/webhid.js uses */
+export class SimHidDevice {
+  constructor(card) {
+    this.card = card;
+    this.vendorId = card.vid;
+    this.productId = card.pid;
+    this.productName = 'simulated';
+    this.opened = false;
+    this.gone = false; // the card has left USB since: this object is dead, as a HIDDevice is
+    this.reportId = card.reportId;
+    this.collections = [{
+      usagePage: 0xff00,
+      usage: 1,
+      type: 1,
+      children: [],
+      inputReports: [],
+      outputReports: [],
+      featureReports: [{ reportId: this.reportId, items: [{ reportSize: 8, reportCount: 8 }] }],
+    }];
+  }
+
+  async open() {
+    if (this.gone) throw domError('NotFoundError', 'The device is not connected.');
+    this.opened = true;
+  }
+  async close() { this.opened = false; }
+
+  // As a HID class driver: refuse what does not fit the descriptor, and leave a report ID of 0
+  // off the wire
+  async sendFeatureReport(reportId, data) {
+    if (!this.opened) throw domError('InvalidStateError', 'The device must be opened first.');
+    if (this.gone) throw domError('NotAllowedError', 'Failed to write the feature report.');
+    const d = new Uint8Array(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength);
+    if (reportId !== this.reportId || d.length !== 8) {
+      this.card.badReports++;
+      throw domError('NotAllowedError', 'Failed to write the feature report.');
+    }
+    const wire = this.reportId ? Uint8Array.of(reportId, ...d) : d;
+    this.card.setReport(wire);
+  }
+
+  async receiveFeatureReport(reportId) {
+    if (!this.opened) throw domError('InvalidStateError', 'The device must be opened first.');
+    if (this.gone) throw domError('NotAllowedError', 'Failed to receive the feature report.');
+    if (reportId !== this.reportId) {
+      this.card.badReports++;
+      throw domError('NotAllowedError', 'Failed to receive the feature report.');
+    }
+    const wire = this.card.getReport();
+    const out = this.reportId && !this.card.replyWithId ? wire.subarray(1) : wire;
+    return new DataView(out.buffer, out.byteOffset, out.byteLength);
+  }
+}
+
+/**
+ * A stand-in for navigator.hid: the devices the page has permission for, the chooser, and the
+ * connect / disconnect events, on a clock the test moves with advance() (or with sleep(), which
+ * the code under test gets as its sleep).
+ *
+ *   keepsPermission  the permission for a card survives its restart, as Chromium keeps it for a
+ *                    device with a USB serial number. false: the card that comes back is only
+ *                    reachable through the chooser again
+ *   romPermitted     the same for a card that comes back as the ROM loader (another USB ID)
+ *   events           false: no connect / disconnect events arrive, only getDevices() changes
+ *   leaveMs, backMs  when a restarting card leaves USB and when it is back, after its answer
+ *   realTime         the card leaves and returns by real timers instead of advance(), for code
+ *                    that waits with its own clock (the page)
+ */
+export class SimHid {
+  constructor({ keepsPermission = true, romPermitted = false, events = true, leaveMs = 300, backMs = 2200,
+    realTime = false } = {}) {
+    Object.assign(this, { keepsPermission, romPermitted, events, leaveMs, backMs, realTime });
+    this.ms = 0;
+    this.present = []; // { card, device, permitted }
+    this.listeners = { connect: new Set(), disconnect: new Set() };
+    this.timers = [];
+    this.choosers = 0;
+    this.now = () => this.ms;
+    this.sleep = async (ms) => this.advance(ms);
+  }
+
+  /** Plug a card in. permitted = the user already picked it in the chooser. Returns its device. */
+  plug(card, permitted = true) {
+    card.bus = this;
+    const entry = { card, device: card.hidDevice(), permitted };
+    this.present.push(entry);
+    if (permitted) this.#fire('connect', entry.device);
+    return entry.device;
+  }
+
+  async getDevices() {
+    return this.present.filter((e) => e.permitted).map((e) => e.device);
+  }
+
+  /** The chooser: the user picks the first card that is plugged in */
+  async requestDevice() {
+    this.choosers++;
+    const entry = this.present[0];
+    if (!entry) return [];
+    entry.permitted = true;
+    return [entry.device];
+  }
+
+  addEventListener(type, fn) { this.listeners[type]?.add(fn); }
+  removeEventListener(type, fn) { this.listeners[type]?.delete(fn); }
+  listening() { return this.listeners.connect.size + this.listeners.disconnect.size; }
+
+  #fire(type, device) {
+    if (this.events) for (const fn of [...this.listeners[type]]) fn({ type, device });
+  }
+
+  /** A card agreed to restart (SimCard calls this): it is silent now, then off USB, then back */
+  left(card) {
+    const entry = this.present.find((e) => e.card === card);
+    if (!entry) return;
+    this.#later(this.leaveMs, () => {
+      this.present.splice(this.present.indexOf(entry), 1);
+      entry.device.gone = true;
+      entry.device.opened = false;
+      if (entry.permitted) this.#fire('disconnect', entry.device);
+    });
+    if (card.returns === 'never') return;
+    this.#later(this.backMs, () => {
+      card.replug();
+      if (card.returns === 'rom') card.rom = true;
+      const back = { card, device: card.hidDevice(), permitted: card.rom ? this.romPermitted : this.keepsPermission };
+      this.present.push(back);
+      if (back.permitted) this.#fire('connect', back.device);
+    });
+  }
+
+  #later(delay, run) {
+    if (this.realTime) setTimeout(run, delay);
+    else this.timers.push({ at: this.ms + delay, run });
+  }
+
+  advance(ms) {
+    this.ms += ms;
+    for (const t of this.timers.filter((x) => x.at <= this.ms).sort((a, b) => a.at - b.at)) {
+      this.timers.splice(this.timers.indexOf(t), 1);
+      t.run();
+    }
+  }
+}
+
+/** A small seeded generator, so that a failing test fails the same way every time */
+function rng(seed) {
+  let x = seed >>> 0 || 1;
+  return () => {
+    x ^= x << 13; x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5; x >>>= 0;
+    return x & 0xff;
+  };
+}
+
+/**
+ * A test image: header, random code with a blank stretch and, for pid != 0, two USB device
+ * descriptors with that product ID, then both checksums. s = an MS2130S image.
+ */
+export function makeImage(pid, { s = false, codeLen = s ? 0x18000 : 0xd0a2, seed = 1, withCatch = false } = {}) {
+  if (withCatch && codeLen < CATCH_ADDR + CATCH_CODE.length) codeLen = 0xf700; // the code must reach past it
+  const n = 0x30 + codeLen;
+  const file = new Uint8Array(n + 4).fill(0xff);
+  const next = rng(seed);
+  for (let i = 0x30; i < n; i++) file[i] = next();
+  // Random bytes must not look like a device descriptor by accident
+  for (let i = 0x30; i + 1 < n; i++) if (file[i] === 18 && file[i + 1] === 1) file[i + 1] = 2;
+  file.fill(0xff, 0x800, 0xa00); // blank pages in between
+  file[0] = 0x3c; file[1] = 0xc3;
+  file[2] = s ? 0x80 : codeLen >> 8; file[3] = codeLen & 0xff;
+  file[8] = 0x80; file[9] = file[10] = file[11] = 0;
+  if (withCatch) file.set(CATCH_CODE, 0x30 + CATCH_ADDR);
+  if (pid) {
+    const dev = [18, 1, 0, 2, 0xef, 2, 1, 64, 0x5f, 0x34, pid & 0xff, pid >> 8, 0, 0x21, 1, 2, 3, 1];
+    file.set(dev, 0x1234);
+    dev[3] = 3; dev[7] = 9;
+    file.set(dev, 0x1246);
+  }
+  fixChecksums(file, s);
+  return file;
+}
+
+/** Recompute both checksums of an image whose code ends 4 bytes before the end of the array */
+export function fixChecksums(file) {
+  const n = file.length - 4;
+  let h = 0;
+  let c = 0;
+  for (let i = 2; i < 0x30; i++) if (i < 0x0c || i > 0x0f) h += file[i];
+  for (let i = 0x30; i < n; i++) c += file[i];
+  file[n] = (h >> 8) & 0xff; file[n + 1] = h & 0xff; file[n + 2] = (c >> 8) & 0xff; file[n + 3] = c & 0xff;
+  return file;
+}
+
+/** A clock that jumps 5 s on every look, so that the erase timeout needs no waiting */
+export function fastClock() {
+  let seconds = 0;
+  return { now: () => (seconds += 5), sleep: async () => {} };
+}
