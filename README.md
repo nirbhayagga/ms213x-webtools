@@ -12,9 +12,9 @@ The page has five steps. The current one is highlighted, later ones are locked a
 
 1. **Connect**: shows which board the card is and what's on it: open-ms2130 (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download.
-3. **Choose firmware**: a firmware file from your computer. The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
-4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs.
-5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. A write that was refused or failed is shown in step 4 instead, with how to recover.
+3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or the latest main build (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
+4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
+5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
 "Details" at the bottom has the log in the native tool's words, with a copy button. It never contains a serial number.
 
@@ -44,7 +44,7 @@ Checks before anything is erased, the same as the native tool:
 - **MS2131** cards keep their 8-digit serial number in the flash at `0xFC40`. The page reads it first and writes it back with the new image, also when you restore a backup of another card. Firmware that would overlap it is refused.
 - The card can really be read: firmware that answers with zeros only (open-ms2130 from before its report ID fix, `7083cd8`) is refused, and so is a card whose first bytes do not come back as an image header, which would mean that the reports are framed wrongly.
 
-**Back up first.** "Write firmware" stays locked until you've backed up the connected card in this session, or ticked "I already have a backup, or I don't need one". The page doesn't back up by itself before each write, because it can't know whether a download really reached your disk, and a card in recovery mode has nothing to back up.
+**Back up first.** "Write firmware" stays locked until you've backed up the connected card in this session, or ticked "I already have a backup, or I don't need one". The page doesn't back up by itself before each write, because it can't know whether a download really reached your disk. A card in recovery mode has no working firmware to back up, so there the page says so and "Back up" isn't the highlighted button: you tick the box. A backup is still possible; it saves what's left on the card.
 
 ## Limits
 
@@ -59,32 +59,52 @@ Checks before anything is erased, the same as the native tool:
   | stock firmware | 37 s | 55 s |
 
 - **MS2130 and MS2131 only.** An MS2130S (`345f:2132`, ROM loader `345f:0001`) is recognised and refused with a message; use the native tool for it.
-- **No download of release images yet.** You pick a local file. "Latest release" and "Latest main build" are shown in step 3 as coming later; see [Hosted images](#hosted-images).
+- **"Latest release" and "Latest main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
 - **The restart without a replug is for the MS2131 only**, as in the firmware.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.
 
 ## Nothing is uploaded
 
-The page is just its own files and makes no network requests: its Content-Security-Policy has `connect-src 'none'`. Firmware files are read from your disk into the tab's memory, and a backup is an ordinary download from the tab to your downloads folder. On an MS2131 the backup includes the card's serial number, so keep the file to yourself. The page never shows a serial number (WebHID doesn't even give it the USB serial string). The footer links open in a new tab; the page loads nothing from them.
+The page sends nothing anywhere. Firmware files are read from your disk into the tab's memory, and a backup is an ordinary download from the tab to your downloads folder. On an MS2131 the backup includes the card's serial number, so keep the file to yourself. The page never shows a serial number (WebHID doesn't even give it the USB serial string). The footer links open in a new tab; the page loads nothing from them.
+
+The page reads two things besides its own files, both without sending any data:
+
+- `firmware/index.json` and the images under `firmware/`, from the address the page itself comes from.
+- GitHub's list of the release's files (`api.github.com`), only when you choose "Latest release", to compare checksums.
+
+Its Content-Security-Policy allows exactly these: `connect-src 'self' https://api.github.com`.
 
 ## Hosted images
 
-Not built yet. The two placeholders in step 3 are marked `RELEASE IMAGES` in `index.html` and `src/app.js`. What a hosted setup needs:
+A browser cannot read the release files from GitHub directly, and main builds need a login. So the images are served next to the page, in `firmware/`, with a list in `firmware/index.json`. `scripts/fetch-firmware.mjs` makes that folder. It is not in the repository.
 
-- **The images are served from the page's own origin.** The page must not fetch from other origins: its Content-Security-Policy has `connect-src 'none'` today, and the only change a hosted setup may make is `connect-src 'self'`. So the page does not ask GitHub; whatever publishes the page (a CI job) copies the images next to it.
-- **A small JSON index** at a fixed path, for example `images/index.json`, with one entry per channel and board:
+```json
+{
+  "generated": "2026-12-25T06:17:00.000Z",
+  "release": { "tag": "v0.3.0", "files": {
+    "ms2130": { "name": "open_ms2130-v0.3.0.bin", "path": "release/open_ms2130-v0.3.0.bin", "size": 61040, "sha256": "..." },
+    "ms2131": { "name": "open_ms2131-v0.3.0.bin", "path": "release/open_ms2131-v0.3.0.bin", "size": 63263, "sha256": "..." } } },
+  "main": { "commit": "9046e9e7...", "date": "2026-12-25T05:12:00Z", "files": { "ms2130": { "...": "..." }, "ms2131": { "...": "..." } } }
+}
+```
 
-  ```json
-  {
-    "release": { "version": "v0.2.0", "MS2130": { "file": "release/open-ms2130-ms2130.bin", "bytes": 61040, "sha256": "..." },
-                                        "MS2131": { "file": "release/open-ms2130-ms2131.bin", "bytes": 63284, "sha256": "..." } },
-    "main":    { "commit": "6bff1cea", "MS2130": { "...": "..." }, "MS2131": { "...": "..." } }
-  }
-  ```
+Either section may be missing. `path` is relative to `firmware/`.
 
-- **The page picks the entry for the connected board**, fetches the file, checks its length and SHA-256 against the index, and then hands the bytes to the same `loadImage()` checks a local file goes through. Nothing else changes: the board check and the backup gate apply as for a file.
-- **Both channels as options**: "Latest release" is the default, "Latest main build" says that it is newer and less tried. The index is rebuilt by the job that publishes the page: on a release for the first, on every push to main for the second.
-- A card in the ROM loader has no board until the user chooses one, so the choices stay off until then.
+**What the page does.** On load it reads the index. Without one, or with one it cannot use, both choices stay off and say "not available here". With one, each choice shows its version. When you pick one, the page downloads the image for the connected board (for a card in recovery mode: the board you chose), and checks it:
+
+- size and SHA-256 against the index;
+- for a release, the SHA-256 against the one GitHub lists for that release. If GitHub does not answer (offline, rate limit), the image is still used and "File check" says that this second check was skipped;
+- then the same image checks as a local file. An image that is for another board than the card is not kept.
+
+A download that fails a check is dropped and nothing can be written. The backup gate and the checks before a write are the same as for a file.
+
+The check against the index only catches a damaged download, since both come from the same host. The check against GitHub is the independent one, and main builds do not have it.
+
+Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated card: both choices show their version, the downloads and checksums pass the page's Content-Security-Policy, a wrong checksum in the index blocks the image, and with GitHub out of reach the release is still used and "File check" says so. Not tried yet: the published page, and a real answer from GitHub.
+
+**The script.** `node scripts/fetch-firmware.mjs` (Node 20 or later, no packages) downloads the two board images of the latest release, checks them against GitHub's checksums, the release's `SHA256SUMS` and the page's image checks, and writes `firmware/`. With `GITHUB_TOKEN` set it also takes the `open-ms2130-firmware` artifact of the newest successful CI run on `main` (this needs `unzip`). If the main build cannot be had, it is left out; if the release fails a check, the script stops and `firmware/` stays as it was. The new folder is made next to the old one and swapped in, so a run that breaks off leaves the old one whole.
+
+**Publishing.** `.github/workflows/deploy.yml` runs the tests and the script and publishes the page to Cloudflare Pages: on every push to main, once a day, and by hand. It commits nothing. The comment at its top lists the secrets and the variable that have to be created first.
 
 ## The demo states
 
@@ -153,7 +173,9 @@ node --test
 
 The tests run the real modules against simulated cards (`tests/sim.js`, after `tests/flash_tool_test.c` of open-ms2130): a flash array behind the HID ops, with a stand-in for WebHID's `HIDDevice` in front that refuses every report that does not fit the card's report descriptor, as a HID class driver does. There are cards with open-ms2130 (report ID 1), with stock firmware and in the ROM loader (no report ID), an MS2131 with a serial number, a cable that is pulled in the middle of a write, an erase that takes its time and firmware that answers with zeros. `tests/app.test.js` clicks through the page's script with a stand-in for the DOM.
 
-For the restart, the simulated open-ms2130 card answers status pages (protocol 18 or 19, restart bit set or not) and the restart command with each result code, leaves USB once its answer was read, and comes back as firmware, as the ROM loader, or never. `SimHid` in `tests/sim.js` stands in for `navigator.hid`: `getDevices()`, the chooser and the `connect` / `disconnect` events, with the permission for the returning card kept or lost. `tests/reload.test.js` covers every branch, and that the command is never sent when a condition fails; `tests/app-reload.test.js` runs the whole page through them (one part of it waits the real 10 s); `tests/demo.test.js` renders every demo state and holds the demo to not reaching a device.
+For the restart, the simulated open-ms2130 card answers status pages (protocol 18 or 19, restart bit set or not) and the restart command with each result code, leaves USB once its answer was read, and comes back as firmware, as the ROM loader, or never. `SimHid` in `tests/sim.js` stands in for `navigator.hid`: `getDevices()`, the chooser and the `connect` / `disconnect` events, with the permission for the returning card kept or lost. `tests/reload.test.js` covers every branch, and that the command is never sent when a condition fails; `tests/app-reload.test.js` runs the whole page through them (one part of it waits the real 10 s); `tests/demo.test.js` renders every demo state and holds the demo to not reaching a device; `tests/ui.test.js` checks what the steps show after a failed write, after a checked one, and for a card in recovery mode.
+
+`tests/hosted.test.js` covers the hosted images with a stand-in for `fetch()`: no index, a broken one, a download that does not match, GitHub not answering, an image for the wrong board. `tests/fetch-firmware.test.js` covers the parts of the script that need no network. No test makes a real request.
 
 ## Layout
 
@@ -164,7 +186,10 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 | `src/app.js` | what the buttons do: the state, one operation at a time |
 | `src/ui.js` | what the page shows for a given state; the only file that sets texts and classes |
 | `src/demo.js` | the made-up states of `?demo=` |
-| `src/links.js` | every outside address the page links to, and `project`, the link to this page's own repository, which is not set yet |
+| `src/links.js` | every outside address the page links to or asks, and `project`, the link to this page's own repository |
+| `src/hosted.js` | "Latest release" and "Latest main build": the index, the download, the checksums |
+| `scripts/fetch-firmware.mjs` | fills `firmware/` for publishing (not used by the page) |
+| `.github/workflows/deploy.yml` | tests, fetches the firmware and publishes the page |
 | `src/reload.js` | the restart without a replug: status pages, the checks, the command, its answers |
 | `src/reconnect.js` | finding the card again after it restarted, through `getDevices()` and `connect` events |
 | `src/webhid.js` | the WebHID transport: USB IDs, the report ID and length from the card's report descriptor, errors in plain words |
@@ -180,7 +205,7 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the fastest case, and the best understood). Have the native `open-ms2130-flash` on Linux or macOS within reach as a way back.
 
 1. Make a backup with the native tool first (`open-ms2130-flash -r native.bin`), and note which board the card is.
-2. Close OBS, llmon and other programs that use the card. Serve the page (above), open it in Chrome or Edge, and open the browser's console (F12) to see errors the page might not show.
+2. Close OBS, llmon and other programs that use the card. Serve the page (above), open it in Chrome or Edge, and open the browser's console (F12) to see errors the page might not show. Served from a plain folder, one error is expected there: a 404 for `firmware/index.json`.
 3. **Connect.** The page should name the board and the firmware correctly. On Linux, "could not open the card" means the udev rule is missing.
 4. **Backup.** It should take about the time in the table, and a 65,536 byte file should land in your downloads; step 2 names it and says "a complete firmware". Compare it with the native backup: `cmp native.bin ms2131-backup-*.bin` must print nothing. If the files differ, stop here and report it.
 5. **Compare with the card** (step 3) with the backup you just saved: it should say that the card matches the file. Then with a different image for the same board: "The card doesn't match", with the first difference. With an image for the other board: a warning as soon as it is chosen, and the compare is refused. "Details" has the same in the native tool's words ("Verified", "DIFFERENT at ...", "REFUSED").
@@ -210,7 +235,7 @@ For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the
 The header page is written last, so a card whose write was interrupted has no header and can't start half a firmware. It isn't bricked: it comes up in recovery mode, where the chip's built-in ROM loader takes firmware again.
 
 - **Still plugged in:** press "Write again". The firmware that was running still runs from memory and takes the file.
-- **Unplugged, or replugged:** the card is now in recovery mode (`534d:2130`). Press Connect; it's a new device for the browser, listed as "USB Video" with Vendor: 0x534D. Choose the board in step 1, tick the box in step 2 (there's nothing to back up), choose the file and write. Then unplug the card and plug it back in.
+- **Unplugged, or replugged:** the card is now in recovery mode (`534d:2130`). Press Connect; it's a new device for the browser, listed as "USB Video" with Vendor: 0x534D. Choose the board in step 1, tick the box in step 2 (there's no working firmware to back up), choose the file and write. Then unplug the card and plug it back in.
 - **MS2131 that was on stock firmware:** the stock firmware erases the serial number along with everything else, so after an interrupted write the card has none. Write your full 64 KiB backup in recovery mode to get it back: a card without a serial number takes the one in the file.
 - **If the page can't do it:** `open-ms2130-flash -b ms2131 IMAGE` (or `-b ms2130`) on Linux or macOS, or `open-ms2130-flash.exe` on Windows, does the same through the ROM loader. A CH341A with a SOIC8 clip is the last resort.
 
