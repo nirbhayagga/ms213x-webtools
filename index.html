@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- The page loads its own files and nothing else, and may not make any network request:
-     firmware images and backups never leave this computer. -->
+<!-- The page loads its own files, firmware/ next to them included. The one outside address it may
+     ask is GitHub's release list, for the checksums of a release (src/hosted.js). Nothing is
+     sent anywhere: firmware files and backups never leave this computer. -->
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'">
 <title>open-ms2130 web flasher</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -157,16 +158,13 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
           <span><strong>A file on this computer</strong>
             <span class="hint">A <code>.bin</code> from the <a id="link-releases-pick">open-ms2130 releases
               page</a>, or a backup you want to restore.</span></span></label>
-        <!-- RELEASE IMAGES: the two choices below are placeholders. The page does not download
-             firmware yet. They need images served from the page's own origin with a small JSON
-             index (see "Hosted images" in the README and loadReleaseImage() in src/app.js), and
-             connect-src in the Content-Security-Policy above has to allow 'self' then. -->
-        <label class="source is-off"><input type="radio" name="source" id="src-release" disabled>
-          <span><strong>Latest release</strong> <span class="tag">coming later</span><br><span class="hint">The newest released version.</span></span></label>
-        <label class="source is-off"><input type="radio" name="source" id="src-main" disabled>
-          <span><strong>Latest main build</strong> <span class="tag">coming later</span><br><span class="hint">Newest fixes, less tested.</span></span></label>
+        <!-- Both are off until firmware/index.json next to the page offers them (src/hosted.js) -->
+        <label id="label-release" class="source is-off"><input type="radio" name="source" id="src-release" disabled>
+          <span><strong>Latest release</strong> <span id="tag-release" class="tag">not available here</span><br><span class="hint">The newest released version.</span></span></label>
+        <label id="label-main" class="source is-off"><input type="radio" name="source" id="src-main" disabled>
+          <span><strong>Latest main build</strong> <span id="tag-main" class="tag">not available here</span><br><span class="hint">Newest fixes, less tested.</span></span></label>
       </fieldset>
-      <p class="file-row"><label for="image">Firmware file</label>
+      <p id="file-row" class="file-row"><label for="image">Firmware file</label>
         <input id="image" type="file" accept=".bin,application/octet-stream"></p>
       <dl id="image-facts" class="facts" hidden>
         <div><dt>Board</dt><dd id="image-board"></dd></div>
@@ -302,8 +300,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
   </details>
 
   <footer>
-    <p>For MacroSilicon MS2130 and MS2131 capture cards. The page runs entirely in this browser and makes no
-      network requests.</p>
+    <p>For MacroSilicon MS2130 and MS2131 capture cards. The page runs entirely in this browser and sends
+      nothing anywhere. For "Latest release" it asks GitHub for the release's checksums.</p>
     <ul class="links">
       <li>Firmware project: <a id="link-firmware">open-ms2130</a></li>
       <li>Firmware files: <a id="link-releases">open-ms2130 releases</a></li>

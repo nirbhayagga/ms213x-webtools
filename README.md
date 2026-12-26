@@ -104,6 +104,7 @@ Not built yet. The two placeholders in step 3 are marked `RELEASE IMAGES` in `in
 | `backing-up` | a backup being read |
 | `backed-up` | the backup was saved |
 | `image-chosen` | everything ready to write, restart possible |
+| `image-release` | the latest release, downloaded and checked |
 | `image-chosen-stock` | ready to write on stock firmware: a replug will be needed |
 | `image-wrong-board` | a file for the other board, warned about before writing |
 | `image-damaged` | a file that is not a firmware image |

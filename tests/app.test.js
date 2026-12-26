@@ -18,10 +18,14 @@ test('every element the script asks for is in the page', () => {
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html has no #${id}`);
 });
 
-test('the page may not make network requests', () => {
-  assert.match(html, /Content-Security-Policy[^>]*default-src 'none'[^>]*connect-src 'none'/s);
+test('the page may only ask its own origin and the GitHub release list', () => {
+  assert.match(html, /Content-Security-Policy[^>]*default-src 'none'[^>]*connect-src 'self' https:\/\/api\.github\.com;/s);
+  // src/app.js itself asks nothing: every request is in src/hosted.js (tests/hosted.test.js)
   assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')));
-  assert.ok(!/https?:\/\/(?!localhost)/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
+  const asks = readFileSync(new URL('../src/hosted.js', import.meta.url), 'utf8').match(/fetchFn\([^)]*\)/g);
+  assert.deepEqual(asks, ["fetchFn(INDEX_URL, { cache: 'no-cache' })", 'fetchFn(url)', "fetchFn(FIRMWARE_DIR + file.path, { cache: 'no-cache' })"]);
+  const body = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+  assert.ok(!/https?:\/\/(?!localhost)/.test(body));
 });
 
 test('connect, backup, verify and write on a simulated card', async () => {

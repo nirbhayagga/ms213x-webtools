@@ -4,8 +4,8 @@
 // the page shows is in src/ui.js; this file keeps the state, runs one operation at a time and
 // hands ui.js a description of where things stand.
 //
-// Nothing here sends data anywhere (the page's Content-Security-Policy forbids every network
-// request), and nothing shows a serial number: WebHID does not give the page the USB serial
+// Nothing here sends data anywhere. The only requests the page makes are the ones of
+// src/hosted.js, for firmware that is served next to the page. Nothing shows a serial number: WebHID does not give the page the USB serial
 // string, and the bytes of a backup are only ever offered as a local download.
 
 import { boardByName, boardByPid, Refused } from './protocol.js';
@@ -14,6 +14,7 @@ import { backup, verify, flash } from './flash.js';
 import { hasWebHid, requestCard, openDevice, identify, describe } from './webhid.js';
 import { readStatus, startImage, restartCard, imageHasCatch, cardBlocker, statusBlocker, whyNotText, WHY_NOT } from './reload.js';
 import { waitForRestart } from './reconnect.js';
+import { loadIndex, fetchHosted } from './hosted.js';
 import { $, render, progress, elapsed, log, lastResult, clearResult, setup, unfold } from './ui.js';
 
 const state = {
@@ -27,8 +28,11 @@ const state = {
   backupFile: null, // { name, bytes, valid }
   backupError: null,
   backupUrl: null,
-  image: null, // a file that passed the image checks: { bytes, name, text, len, pid, board, hasCatch }
+  source: 'file', // where the firmware comes from: 'file' | 'release' | 'main'
+  hosted: null, // what firmware/index.json offers (loadIndex), null until it was asked
+  image: null, // a file that passed the image checks: { bytes, name, text, len, pid, board, hasCatch, check, from }
   imageError: null,
+  imageNote: null, // a download that is running, or what it is waiting for
   verifyResult: null,
   wantRestart: true, // the "Restart the card after writing" box
   outcome: null, // of the last write, see src/ui.js
@@ -70,8 +74,11 @@ function paint() {
     restartNote: state.restartNote,
     forced: forcedBoard()?.name ?? null,
     backup: { made: state.backupMade, ticked: $('have-backup').checked, ...state.backupFile, error: state.backupError },
+    source: state.source,
+    hosted: { pending: !state.hosted, release: state.hosted?.release?.label ?? null, main: state.hosted?.main?.label ?? null },
     image: state.image,
     imageError: state.imageError,
+    imageNote: state.imageNote,
     verifyResult: state.verifyResult,
     restart: { ...restartAbility(true), want: state.wantRestart },
     outcome: state.outcome,
@@ -126,6 +133,7 @@ async function onConnect() {
     const card = await requestCard();
     if (!card) return; // the chooser was closed: what was connected stays
     await adopt(card, false);
+    syncHosted(); // not awaited: the page shows the card while a download for it runs
     if (card.info.s) {
       lastResult('warn', 'This is an MS2130S or its ROM loader, which this page does not support yet. ' +
         'Use open-ms2130-flash on Linux or macOS for it.');
@@ -212,6 +220,25 @@ function onBackup() {
   });
 }
 
+/** The checks every image goes through, whether it comes from the disk or from firmware/ */
+function checkedImage(bytes, name, title = name) {
+  const img = loadImage(bytes, name); // the same checks run again before a write
+  const hex = (v) => v.toString(16).padStart(4, '0');
+  const board = boardByPid(img.pid);
+  const forWhat = board ? `for the ${board.name}` : img.pid ? `for the unknown USB ID 345f:${hex(img.pid)}` : 'does not say which board it is for';
+  return {
+    bytes,
+    name,
+    text: `${title}${title === name ? ':' : ','} ${img.len} bytes, valid image, ${forWhat}.`,
+    len: img.len,
+    pid: img.pid,
+    board: board?.name ?? null,
+    hasCatch: imageHasCatch(img),
+  };
+}
+
+let loads = 0; // counts choices, so that a download that was overtaken is dropped
+
 /** Another image is chosen: what the last write said about the one before no longer describes it */
 function staleOutcome() {
   if (state.outcome && [...DONE, 'refused'].includes(state.outcome.kind)) state.outcome = null;
@@ -219,24 +246,13 @@ function staleOutcome() {
 
 async function onImage() {
   const file = $('image').files[0];
-  state.image = state.imageError = state.verifyResult = null;
+  loads++; // a download that is still running is not wanted any more
+  state.image = state.imageError = state.imageNote = state.verifyResult = null;
   staleOutcome();
   if (!file) return paint();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const img = loadImage(bytes, file.name); // the same checks run again before a write
-    const hex = (v) => v.toString(16).padStart(4, '0');
-    const board = boardByPid(img.pid);
-    const forWhat = board ? `for the ${board.name}` : img.pid ? `for the unknown USB ID 345f:${hex(img.pid)}` : 'does not say which board it is for';
-    state.image = {
-      bytes,
-      name: file.name,
-      text: `${file.name}: ${img.len} bytes, valid image, ${forWhat}.`,
-      len: img.len,
-      pid: img.pid,
-      board: board?.name ?? null,
-      hasCatch: imageHasCatch(img),
-    };
+    state.image = checkedImage(bytes, file.name);
     log(state.image.text);
   } catch (e) {
     state.imageError = e.message || String(e);
@@ -245,16 +261,59 @@ async function onImage() {
   return paint();
 }
 
-/*
- * RELEASE IMAGES: not in this version. A loadReleaseImage(channel) for the "Latest release" and
- * "Latest main build" choices of step 3 would go here and end like onImage(): state.image = { ... }
- * after loadImage() accepted the bytes. The images and a small index (images/index.json: per
- * channel and board a file name, its size and its SHA-256) have to be served from the page's own
- * origin, and connect-src in the Content-Security-Policy becomes 'self'. See "Hosted images" in
- * the README.
+/**
+ * "Latest release" or "Latest main build" is chosen: get the image for the board, unless the
+ * page already has it. The download is checked against its checksums in src/hosted.js; after
+ * that it is an image like any other, except that one for another board is not kept at all.
  */
+async function syncHosted() {
+  const channel = state.source;
+  if (channel === 'file' || !state.info || state.info.s) return undefined;
+  const board = (forcedBoard() ?? state.info.board)?.name ?? null;
+  if (state.image?.from === `${channel}/${board}`) return undefined;
+  const mine = ++loads;
+  state.image = state.imageError = state.verifyResult = null;
+  staleOutcome();
+  const title = channel === 'release' ? 'Latest release' : 'Latest main build';
+  if (!board) {
+    state.imageNote = 'Choose the board first (step 1).';
+    return paint();
+  }
+  state.imageNote = `Downloading the ${title.toLowerCase()} for the ${board}.`;
+  paint();
+  let image = null;
+  let error = null;
+  try {
+    const got = await fetchHosted(state.hosted, channel, board);
+    for (const note of got.notes) log(note);
+    image = checkedImage(got.bytes, got.name, `${title} ${got.version}: ${got.name}`);
+    if (image.board !== board) {
+      const says = image.board ? `is for the ${image.board}` : "doesn't say which board it is for";
+      throw new Error(`${got.name} ${says}, so it won't be used for this ${board}. Use a file from your computer instead.`);
+    }
+    image.check = got.check;
+    image.from = `${channel}/${board}`;
+  } catch (e) {
+    image = null;
+    error = e.message || String(e);
+  }
+  if (mine !== loads) return undefined; // something else was chosen in the meantime
+  state.imageNote = null;
+  state.image = image;
+  state.imageError = error;
+  log(image ? `${image.text} ${image.check}` : error);
+  return paint();
+}
+
+function onSource(source) {
+  if (state.busy || state.source === source) return undefined;
+  state.source = source;
+  if (source === 'file') return onImage(); // back to the file that is in the file field, if any
+  return syncHosted();
+}
 
 function onVerify() {
+  if (!state.image) return undefined;
   state.verifyResult = null;
   const name = state.image.name;
   const onProgress = (what, done, total) => (done === total
@@ -457,7 +516,13 @@ function start() {
   $('restart').addEventListener('click', onRestart);
   $('again').addEventListener('click', onAgain);
   $('have-backup').addEventListener('change', paint);
-  $('board').addEventListener('change', paint);
+  $('board').addEventListener('change', () => {
+    paint();
+    return syncHosted();
+  });
+  for (const source of ['file', 'release', 'main']) {
+    $(`src-${source}`).addEventListener('change', () => onSource(source));
+  }
   $('restart-opt').addEventListener('change', () => {
     state.wantRestart = $('restart-opt').checked;
     paint();
@@ -475,6 +540,12 @@ function start() {
     if (state.busy) e.preventDefault();
   });
   paint();
+  loadIndex().then((index) => {
+    state.hosted = index;
+    if (index.why) log(`No firmware to download from this page: ${index.why}.`);
+    else log(`This page offers ${[index.release && `release ${index.release.label}`, index.main && `main build ${index.main.label}`].filter(Boolean).join(' and ')}.`);
+    paint();
+  });
 }
 
 start();

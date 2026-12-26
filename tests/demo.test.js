@@ -111,7 +111,8 @@ test('every element src/ui.js and src/demo.js name is in the page, and the page 
     assert.ok(ids.size > 1);
     for (const id of ids) assert.ok(html.includes(`id="${id}"`), `${name}: index.html has no #${id}`);
   }
-  assert.ok(!/https?:\/\/(?!localhost)/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
-  assert.match(html, /script-src 'self'; style-src 'self'; connect-src 'none'/);
+  const body = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+  assert.ok(!/https?:\/\/(?!localhost)/.test(body));
+  assert.match(html, /script-src 'self'; style-src 'self'; connect-src 'self' https:\/\/api\.github\.com;/);
   assert.ok(!/<style|style="|onclick=|<script>(?!<)/.test(html), 'no inline styles or scripts');
 });

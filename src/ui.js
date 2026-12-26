@@ -18,8 +18,13 @@
 //   restartNote   null | { kind, text }       about the "Restart the card" button
 //   forced    the board the user chose, or null
 //   backup    { made, ticked, name, bytes, valid, error }
-//   image     null | { name, text, len, board, pid, hasCatch }
+//   source    'file' | 'release' | 'main'     where the firmware comes from (step 3)
+//   hosted    { pending, release, main }      what firmware/ next to the page offers: release and
+//             main are the version to show ('v0.3.0', '9046e9e, 2026-12-25') or null; pending
+//             while the page is still asking. Without it both choices are off.
+//   image     null | { name, text, len, board, pid, hasCatch, check }
 //   imageError    null | text
+//   imageNote     null | text                 instead of "No file chosen yet." (a download running)
 //   verifyResult  null | { kind, text }
 //   restart   { can, want, why }              the "Restart the card after writing" box
 //   outcome   null | { kind, text, stockSerial }
@@ -98,6 +103,7 @@ function flashHint(v, board, backedUp, out) {
   if (!v.card) return 'Connect a card first.';
   if (v.card.s) return "The MS2130S isn't supported yet.";
   if (!backedUp) return 'Back up first (step 2), or tick the box there.';
+  if (!board && !v.image) return 'Choose the board first (step 1).';
   if (!v.image) return 'Choose a firmware file first (step 3).';
   if (!board) return 'Choose the board first (step 1).';
   if (v.busy === 'write') return `Writing ${v.image.name} to the ${board}.`;
@@ -214,7 +220,18 @@ export function render(v) {
   show('body-3', supported && (!fold3 || unfolded[3]));
   show('toggle-3', fold3);
   text('toggle-3', unfolded[3] ? 'Hide' : 'Show');
-  let imageText = 'No file chosen yet.';
+  const source = v.source ?? 'file';
+  for (const name of ['release', 'main']) {
+    const version = v.hosted?.[name] ?? null;
+    $(`src-${name}`).disabled = !version || !!busy;
+    $(`src-${name}`).checked = source === name;
+    $(`label-${name}`).className = version ? 'source' : 'source is-off';
+    text(`tag-${name}`, version ?? (v.hosted?.pending ? 'checking' : 'not available here'));
+  }
+  $('src-file').disabled = !!busy;
+  $('src-file').checked = source === 'file';
+  show('file-row', source === 'file');
+  let imageText = v.imageNote ?? (source === 'file' ? 'No file chosen yet.' : 'No firmware chosen yet.');
   if (!card) imageText = 'Connect a card first.';
   else if (!supported) imageText = "This card isn't supported.";
   else if (v.imageError) imageText = v.imageError;
@@ -226,7 +243,7 @@ export function render(v) {
   if (v.image) {
     text('image-board', v.image.board ?? (v.image.pid ? "A board this page doesn't know" : "The file doesn't say"));
     text('image-size', fmtBytes(v.image.len));
-    text('image-check', 'Passed');
+    text('image-check', v.image.check ?? 'Passed');
     text('image-start', v.image.hasCatch ? 'The card can restart by itself' : 'Unplug the card and plug it back in');
   }
   const warning = imageWarning(v, board);
