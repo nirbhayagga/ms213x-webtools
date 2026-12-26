@@ -61,7 +61,7 @@ const NOTES = {
 const BACKUP_TIME = {
   'open-ms2130': 'About 20 seconds.',
   stock: 'About a minute on the stock firmware.',
-  rom: 'About 25 seconds.',
+  rom: "Only saves what's left on the card. About 25 seconds.",
 };
 
 const WRITE_TIME = {
@@ -118,7 +118,7 @@ function backupSummary(v, supported) {
     return `Saved as ${b.name} (${fmtBytes(b.bytes)}, ${what}). Check that it's in your downloads folder.`;
   }
   if (b.ticked) return 'Skipped.';
-  if (v.card.firmware === 'rom') return 'A card in recovery mode has nothing to back up. Tick the box to go on.';
+  if (v.card.firmware === 'rom') return 'A card in recovery mode has no working firmware to back up. Tick the box to go on.';
   return 'Not backed up yet.';
 }
 
@@ -200,12 +200,13 @@ export function render(v) {
   $('backup-status').className = v.backup.error && busy !== 'backup' ? 'summary bad' : 'summary';
   $('backup').disabled = !supported || !!busy;
   text('backup', v.backup.made ? 'Back up again' : 'Back up');
-  $('backup').className = backedUp ? 'quiet' : 'primary';
+  // Not the thing to press on a card in recovery mode: the summary says why
+  $('backup').className = backedUp || rom ? 'quiet' : 'primary';
   show('backup-link', !!v.backup.made);
   text('backup-hint', supported && !v.backup.made ? BACKUP_TIME[card.firmware] : '');
   show('backup-private', supported && board === 'MS2131');
   $('have-backup').disabled = !!busy;
-  show('backup-intro', !v.backup.made);
+  show('backup-intro', !v.backup.made && !rom);
   show('backup-gate', !v.backup.made);
 
   // 3 Choose the firmware

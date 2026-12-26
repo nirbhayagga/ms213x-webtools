@@ -85,3 +85,30 @@ test('after a write that was checked, the write options are put away', () => {
   assert.equal($('again').disabled, true);
 });
 
+test('a card in recovery mode is not pushed to back up', () => {
+  const why = 'A card in recovery mode has no working firmware to back up. Tick the box to go on.';
+  // board not chosen yet: step 1 is the current one
+  render(view('connected-rom'));
+  assert.equal($('step-1').className, 'step is-open is-current');
+  assert.equal($('backup').className, 'quiet');
+  assert.equal($('backup-status').textContent, why);
+  // board chosen: step 2 is the current one, and the box is the way on, not the button
+  render(view('connected-rom', { forced: 'MS2131' }));
+  assert.equal($('step-2').className, 'step is-open is-current');
+  assert.equal($('backup').className, 'quiet');
+  assert.equal($('backup').disabled, false, 'still possible');
+  assert.equal($('backup-status').textContent, why);
+  assert.equal($('backup-intro').hidden, true, '"so you can always go back" is not true here');
+  assert.equal($('backup-gate').hidden, false);
+  assert.match($('backup-hint').textContent, /^Only saves what's left on the card\./);
+  render(view('connected-rom', { forced: 'MS2131', backup: { made: false, ticked: true } }));
+  assert.equal($('backup-status').textContent, 'Skipped.');
+  assert.equal($('step-3').className, 'step is-open is-current');
+  // a card with firmware: as before
+  for (const name of ['connected-stock', 'connected-open']) {
+    render(view(name));
+    assert.equal($('backup').className, 'primary', name);
+    assert.equal($('backup-intro').hidden, false, name);
+    assert.equal($('backup-status').textContent, 'Not backed up yet.', name);
+  }
+});
