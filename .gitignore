@@ -1,2 +1,6 @@
 node_modules/
 *.bin
+firmware/
+site/
+firmware.new/
+firmware.old/
