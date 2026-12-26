@@ -79,7 +79,18 @@ export function fmtTime(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function flashHint(v, board, backedUp, done) {
+// Step 4 in one line after a write that did not end well, once the card is ready for another
+// try; the box below it has the way back
+const FAILED = {
+  refused: 'Refused. Nothing was written.',
+  trouble: "Couldn't talk to the card. Nothing was written.",
+  broken: 'The write was interrupted. The card may have no working firmware now.',
+  unread: "Written, but the page couldn't read it back to check.",
+  mismatch: "The write failed: the card doesn't match the file.",
+  rom: "The chip didn't accept the firmware. The card is in recovery mode.",
+};
+
+function flashHint(v, board, backedUp, out) {
   if (!v.card) return 'Connect a card first.';
   if (v.card.s) return "The MS2130S isn't supported yet.";
   if (!backedUp) return 'Back up first (step 2), or tick the box there.';
@@ -87,7 +98,9 @@ function flashHint(v, board, backedUp, done) {
   if (!board) return 'Choose the board first (step 1).';
   if (v.busy === 'write') return `Writing ${v.image.name} to the ${board}.`;
   if (v.busy === 'restart' && !v.restartNote) return 'Written and checked. Restarting the card.';
-  if (done) return `${v.image.name} is on the ${board}.`;
+  if (SUCCESS.includes(out)) return `${v.image.name} is on the ${board}.`;
+  // Everything is in place for another try: say how the last one ended, not "Ready"
+  if (FAILED[out]) return FAILED[out];
   return `Ready to write ${v.image.name} to the ${board}.`;
 }
 
@@ -224,7 +237,7 @@ export function render(v) {
 
   // 4 Write
   show('body-4', ready);
-  text('flash-hint', flashHint(v, board, backedUp, success));
+  text('flash-hint', flashHint(v, board, backedUp, out));
   $('flash').disabled = !ready || !!busy;
   text('flash', success || out ? 'Write again' : 'Write firmware');
   $('flash').className = success ? 'quiet' : 'danger';

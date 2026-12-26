@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT
+// src/ui.js on its own: what step 2, 4 and 5 show after a write that failed, after one that was
+// checked, and for a card in recovery mode. The views are the demo's, changed where needed.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { makePage } from './page.js';
+
+const page = makePage();
+const $ = page.$;
+globalThis.document = { getElementById: $ };
+const { render } = await import('../src/ui.js');
+const { STATES } = await import('../src/demo.js');
+const view = (name, over = {}) => ({ ...STATES[name].view, ...over });
+
+test('after a write that failed, step 4 says so instead of "Ready to write"', () => {
+  const lines = {
+    'failed-write': 'The write was interrupted. The card may have no working firmware now.',
+    'failed-readback': "Written, but the page couldn't read it back to check.",
+    mismatch: "The write failed: the card doesn't match the file.",
+    trouble: "Couldn't talk to the card. Nothing was written.",
+    refused: 'Refused. Nothing was written.',
+  };
+  for (const [name, line] of Object.entries(lines)) {
+    render(view(name));
+    assert.equal($('flash-hint').textContent, line, name);
+    assert.equal($('step-4').className, 'step is-open is-current is-problem', name);
+    assert.equal($('state-4').textContent, 'Needs attention', name);
+    // the way to try again is still there, and it is still the red button
+    assert.equal($('body-4').hidden, false, name);
+    assert.equal($('flash').disabled, false, name);
+    assert.equal($('flash').textContent, 'Write again', name);
+  }
+  assert.match(page.html.match(/<button id="flash"[^>]*>/)[0], /class="danger"/);
+  assert.equal([...page.html.matchAll(/class="danger"/g)].length, 1, 'the only red button');
+  // while the next try runs, the line is about that one
+  render(view('failed-write', { outcome: null, busy: 'write' }));
+  assert.match($('flash-hint').textContent, /^Writing open-ms2130-ms2131\.bin to the MS2131\.$/);
+  // the card has left: what to do first comes first, the box with the way back stays
+  render(view('failed-write', { card: null }));
+  assert.equal($('flash-hint').textContent, 'Connect a card first.');
+  assert.equal($('out-broken').hidden, false);
+  render(view('restart-rom'));
+  assert.equal($('flash-hint').textContent, 'Connect a card first.');
+  assert.equal($('out-rom').hidden, false);
+  // without a failure nothing changed
+  render(view('image-chosen'));
+  assert.equal($('flash-hint').textContent, 'Ready to write open-ms2130-ms2131.bin to the MS2131.');
+  assert.equal($('flash').textContent, 'Write firmware');
+});
+

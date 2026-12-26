@@ -24,5 +24,5 @@ export function makePage() {
     return elements.get(id);
   };
   const shown = () => [...elements.values()].map((e) => e.textContent).join('\n');
-  return { $: element, elements, shown };
+  return { $: element, elements, shown, html };
 }
