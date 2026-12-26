@@ -1,0 +1,69 @@
+name: Deploy
+
+# Tests the page, fetches the firmware it offers and publishes it to Cloudflare Pages.
+# Nothing is committed back to the repository: firmware/ only exists in the published site.
+#
+# STILL TO SET UP by the owner, in the repository's settings (Secrets and variables > Actions):
+#   secret   CLOUDFLARE_API_TOKEN    a token with the permission "Cloudflare Pages: Edit"
+#   secret   CLOUDFLARE_ACCOUNT_ID   the account the Pages project is in
+#   variable CLOUDFLARE_PROJECT      the name of the Pages project (create it first, as a
+#                                    "direct upload" project; wrangler does not create it here)
+#   secret   FIRMWARE_READ_TOKEN     optional. "Latest main build" needs a login to download the
+#                                    build artifact of columna1/open-ms2130. The workflow's own
+#                                    token is tried by default; if the main build is left out
+#                                    (see the log of the "Fetch" step), add a personal access
+#                                    token for public repositories here.
+# Until the first three exist, the deploy step is skipped and the run only tests and fetches.
+# GitHub switches a schedule off after 60 days without activity in the repository.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *' # daily, so a new release or main build shows up within a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Only whether to deploy. The Cloudflare secrets themselves go to the deploy step alone, so
+      # the tests and the firmware download never see them.
+      DEPLOY: ${{ vars.CLOUDFLARE_PROJECT != '' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Test
+        run: node --test
+
+      - name: Fetch the firmware
+        env:
+          GITHUB_TOKEN: ${{ secrets.FIRMWARE_READ_TOKEN || github.token }}
+        run: node scripts/fetch-firmware.mjs
+
+      - name: Collect the site
+        run: |
+          mkdir site
+          cp -r index.html style.css LICENSE src firmware site/
+
+      - name: Deploy to Cloudflare Pages
+        if: env.DEPLOY == 'true'
+        env:
+          CLOUDFLARE_PROJECT: ${{ vars.CLOUDFLARE_PROJECT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy site --project-name "$CLOUDFLARE_PROJECT" --branch main
