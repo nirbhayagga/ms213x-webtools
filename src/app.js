@@ -14,7 +14,7 @@ import { backup, verify, flash } from './flash.js';
 import { hasWebHid, requestCard, openDevice, identify, describe } from './webhid.js';
 import { readStatus, startImage, restartCard, imageHasCatch, cardBlocker, statusBlocker, whyNotText, WHY_NOT } from './reload.js';
 import { waitForRestart } from './reconnect.js';
-import { $, render, progress, elapsed, log, lastResult, clearResult, setup } from './ui.js';
+import { $, render, progress, elapsed, log, lastResult, clearResult, setup, unfold } from './ui.js';
 
 const state = {
   device: null,
@@ -36,6 +36,8 @@ const state = {
   connectError: null,
   cardGone: null,
 };
+
+const DONE = ['restarted', 'replug', 'check']; // outcomes of a write that was checked
 
 function forcedBoard() {
   return boardByName($('board').value);
@@ -100,7 +102,7 @@ async function adopt(card, sameCard) {
     state.backupFile = state.backupError = null;
     state.verifyResult = null;
     $('have-backup').checked = false;
-    if (state.outcome && ['restarted', 'replug', 'check'].includes(state.outcome.kind)) state.outcome = null;
+    if (state.outcome && DONE.includes(state.outcome.kind)) state.outcome = null;
   }
   log(`Connected: ${describe(card.info)}`);
   if (card.info.firmware === 'open-ms2130') {
@@ -210,9 +212,15 @@ function onBackup() {
   });
 }
 
+/** Another image is chosen: what the last write said about the one before no longer describes it */
+function staleOutcome() {
+  if (state.outcome && [...DONE, 'refused'].includes(state.outcome.kind)) state.outcome = null;
+}
+
 async function onImage() {
   const file = $('image').files[0];
   state.image = state.imageError = state.verifyResult = null;
+  staleOutcome();
   if (!file) return paint();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -322,11 +330,13 @@ async function restartAndFind(ask) {
 /** Bring the result of a write into view: it may be below the edge of the window */
 function revealOutcome() {
   if (!state.outcome) return;
-  const done = ['restarted', 'replug', 'check'].includes(state.outcome.kind);
+  const done = DONE.includes(state.outcome.kind);
   (done ? $('step-5') : $('step-4')).scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 
 function onFlash() {
+  if (!state.image || !state.info) return undefined; // the button is off then; nothing to write
+  if (state.outcome && DONE.includes(state.outcome.kind)) return undefined; // off as well: "Write another file" first
   const target = forcedBoard() ?? state.info?.board;
   const name = state.image.name;
   const ok = window.confirm(
@@ -401,6 +411,15 @@ function onFlash() {
   }).then(revealOutcome);
 }
 
+/** "Write another file" under the result of a write: steps 3 and 4 as before that write */
+function onAgain() {
+  if (state.busy) return;
+  state.outcome = null;
+  unfold(3);
+  paint();
+  $('step-3').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+}
+
 /** The "Restart the card" button: start the firmware in the flash again, without a write */
 async function onRestart() {
   if (state.busy || !state.transport || !restartAbility(false).can) return;
@@ -436,6 +455,7 @@ function start() {
   $('verify').addEventListener('click', onVerify);
   $('flash').addEventListener('click', onFlash);
   $('restart').addEventListener('click', onRestart);
+  $('again').addEventListener('click', onAgain);
   $('have-backup').addEventListener('change', paint);
   $('board').addEventListener('change', paint);
   $('restart-opt').addEventListener('change', () => {

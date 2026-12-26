@@ -77,9 +77,18 @@ test('write and restart on a simulated card', async () => {
     await $('flash').click();
     assert.deepEqual(shownOutcome(), ['replug']);
     assert.deepEqual(card.reloadOps, []);
+    // a checked write puts the options away; choosing another file brings them back
+    assert.equal($('body-4').hidden, true);
+    assert.equal($('flash').disabled, true);
+    assert.equal($('flash-hint').textContent, 'old.bin is on the MS2131.');
+    assert.equal($('again-row').hidden, false);
 
     // Write with the restart: the card leaves, comes back, and the page is connected to it again
     await choose('new.bin', NEW);
+    assert.deepEqual(shownOutcome(), []);
+    assert.equal($('body-4').hidden, false);
+    assert.equal($('again-row').hidden, true);
+    assert.equal($('flash-hint').textContent, 'Ready to write new.bin to the MS2131.');
     assert.equal($('restart-opt').checked, true);
     await $('flash').click();
     assert.match($('result').textContent, /^Verified: the flash matches the image\nThe card restarted and runs the new firmware\nWrite /);
@@ -94,6 +103,18 @@ test('write and restart on a simulated card', async () => {
     assert.equal($('backup').disabled, false, 'connected to the card that came back');
     assert.deepEqual(Buffer.from(card.flash.subarray(0, NEW.length)), Buffer.from(NEW));
     assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], sn);
+
+    // "Write another file": the result goes, steps 3 and 4 are open again with the same file
+    assert.equal($('body-4').hidden, true);
+    assert.equal($('flash').disabled, true);
+    await $('again').click();
+    assert.deepEqual(shownOutcome(), []);
+    assert.equal($('body-4').hidden, false);
+    assert.equal($('body-3').hidden, false);
+    assert.equal($('flash').disabled, false);
+    assert.equal($('flash').textContent, 'Write firmware');
+    assert.equal($('step-4').className, 'step is-open is-current');
+    assert.equal($('step-5').className, 'step is-locked');
 
     // The box unticked: written, not restarted
     await tick('restart-opt', false);
@@ -114,8 +135,12 @@ test('write and restart on a simulated card', async () => {
     // The browser does not keep the permission: nothing comes back within 10 s (this part really
     // waits that long). No error: the page says what should have happened and asks to connect.
     hid.keepsPermission = false;
+    await $('again').click();
     await $('flash').click();
     assert.deepEqual(shownOutcome(), ['check']);
+    assert.equal($('step-4').className, 'step is-done', 'the write stays done when the card has left');
+    assert.equal($('flash-hint').textContent, 'new.bin was written and checked.');
+    assert.equal($('again-row').hidden, true);
     assert.match($('result').textContent, /^Verified: the flash matches the image\nThe card should have restarted\./);
     assert.equal($('result').className, 'notice ok');
     assert.equal($('step-5').className, 'step is-done');

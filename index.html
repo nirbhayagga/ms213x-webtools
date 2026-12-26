@@ -282,6 +282,12 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         If the card isn't in the list, unplug it and plug it back in.</p>
       <p id="out-check-text" class="hint"></p>
     </div>
+    <div id="again-row" class="step-body" hidden>
+      <div class="row">
+        <button id="again" type="button" class="quiet">Write another file</button>
+        <span class="hint">Or the same one again. Opens steps 3 and 4.</span>
+      </div>
+    </div>
   </section>
 
   <details id="details" class="details">

@@ -91,6 +91,10 @@ const FAILED = {
 };
 
 function flashHint(v, board, backedUp, out) {
+  // A write that was checked stays true when the card has left since
+  if (SUCCESS.includes(out) && v.image) {
+    return v.card && board ? `${v.image.name} is on the ${board}.` : `${v.image.name} was written and checked.`;
+  }
   if (!v.card) return 'Connect a card first.';
   if (v.card.s) return "The MS2130S isn't supported yet.";
   if (!backedUp) return 'Back up first (step 2), or tick the box there.';
@@ -98,7 +102,6 @@ function flashHint(v, board, backedUp, out) {
   if (!board) return 'Choose the board first (step 1).';
   if (v.busy === 'write') return `Writing ${v.image.name} to the ${board}.`;
   if (v.busy === 'restart' && !v.restartNote) return 'Written and checked. Restarting the card.';
-  if (SUCCESS.includes(out)) return `${v.image.name} is on the ${board}.`;
   // Everything is in place for another try: say how the last one ended, not "Ready"
   if (FAILED[out]) return FAILED[out];
   return `Ready to write ${v.image.name} to the ${board}.`;
@@ -236,11 +239,12 @@ export function render(v) {
   }
 
   // 4 Write
-  show('body-4', ready);
+  // After a write that was checked the options are put away: step 5 has the result and the
+  // way to write once more
+  show('body-4', ready && !success);
   text('flash-hint', flashHint(v, board, backedUp, out));
-  $('flash').disabled = !ready || !!busy;
-  text('flash', success || out ? 'Write again' : 'Write firmware');
-  $('flash').className = success ? 'quiet' : 'danger';
+  $('flash').disabled = !ready || !!busy || success;
+  text('flash', out ? 'Write again' : 'Write firmware');
   if (ready) {
     text('write-plan', `Erases the card, writes the file and checks it. Takes ${WRITE_TIME[card.firmware]}.`);
   }
@@ -256,13 +260,15 @@ export function render(v) {
 
   // 5 Done
   show('done-hint', !success);
+  show('again-row', success && ready);
+  $('again').disabled = !!busy;
 
   // Which step is where
   const steps = [
     supported && board ? 'done' : 'open', // a card without firmware: not done until the board is chosen
     !supported ? 'locked' : backedUp ? 'done' : 'open',
     !supported ? 'locked' : v.image ? 'done' : 'open',
-    !ready ? 'locked' : success ? 'done' : 'open',
+    success ? 'done' : !ready ? 'locked' : 'open', // done stays done when the card has left
     success ? 'done' : 'locked',
   ];
   const current = steps.findIndex((s) => s === 'open');
@@ -328,6 +334,11 @@ async function copyLog() {
   } catch {
     text('copy-status', "The browser didn't allow it. Select the text below and copy it.");
   }
+}
+
+/** Open step 2 or 3 when it would be folded to one line */
+export function unfold(n) {
+  unfolded[n] = true;
 }
 
 /** The parts of the page that never change: the links and the copy button */

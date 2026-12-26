@@ -31,6 +31,7 @@ test('after a write that failed, step 4 says so instead of "Ready to write"', ()
     assert.equal($('body-4').hidden, false, name);
     assert.equal($('flash').disabled, false, name);
     assert.equal($('flash').textContent, 'Write again', name);
+    assert.equal($('again-row').hidden, true, name);
   }
   assert.match(page.html.match(/<button id="flash"[^>]*>/)[0], /class="danger"/);
   assert.equal([...page.html.matchAll(/class="danger"/g)].length, 1, 'the only red button');
@@ -48,5 +49,39 @@ test('after a write that failed, step 4 says so instead of "Ready to write"', ()
   render(view('image-chosen'));
   assert.equal($('flash-hint').textContent, 'Ready to write open-ms2130-ms2131.bin to the MS2131.');
   assert.equal($('flash').textContent, 'Write firmware');
+});
+
+test('after a write that was checked, the write options are put away', () => {
+  for (const name of ['done-restarted', 'done-replug']) {
+    render(view(name));
+    assert.equal($('body-4').hidden, true, name);
+    assert.equal($('flash').disabled, true, name);
+    assert.equal($('flash-hint').textContent, 'open-ms2130-ms2131.bin is on the MS2131.', name);
+    assert.equal($('step-4').className, 'step is-done', name);
+    assert.equal($('step-5').className, 'step is-done', name);
+    assert.equal($('done-hint').hidden, true, name);
+    // the one way on from here, and not a red one
+    assert.equal($('again-row').hidden, false, name);
+    assert.equal($('again').disabled, false, name);
+    assert.match(page.html.match(/<button id="again"[^>]*>/)[0], /class="quiet"/);
+  }
+  assert.equal($('out-replug').hidden, false);
+  // the card left with the restart: the write is still done, and there is nothing to write to
+  render(view('done-check'));
+  assert.equal($('body-4').hidden, true);
+  assert.equal($('flash-hint').textContent, 'open-ms2130-ms2131.bin was written and checked.');
+  assert.equal($('step-4').className, 'step is-done');
+  assert.equal($('state-4').textContent, 'Done');
+  assert.equal($('step-1').className, 'step is-open is-current');
+  assert.equal($('again-row').hidden, true);
+  // before a write, and while the card restarts after one, the options and the progress are there
+  render(view('image-chosen'));
+  assert.equal($('body-4').hidden, false);
+  assert.equal($('again-row').hidden, true);
+  render(view('restarting'));
+  assert.equal($('body-4').hidden, false);
+  // something else running: no second thing to start
+  render(view('done-restarted', { busy: 'verify' }));
+  assert.equal($('again').disabled, true);
 });
 
