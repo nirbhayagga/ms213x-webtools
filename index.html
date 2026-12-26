@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page loads its own files and nothing else, and may not make any network request:
+     firmware images and backups never leave this computer. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>open-ms2130 web flasher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>open-ms2130 web flasher</h1>
+    <p class="lead">Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, right from this browser.
+      Nothing is uploaded: firmware files and backups stay on this computer.</p>
+  </header>
+
+  <noscript><p class="msg bad">This page needs JavaScript.</p></noscript>
+  <p id="demo-note" class="msg info" hidden>Demo view. No card is used and the buttons don't do anything.</p>
+  <div id="no-webhid" class="msg bad" hidden>
+    <strong>This browser can't talk to the card.</strong>
+    <p>Use Chrome, Edge or another Chromium browser on a computer. Firefox, Safari and phones don't have WebHID,
+      and some privacy builds of Chromium turn it off.</p>
+  </div>
+  <div id="insecure" class="msg bad" hidden>
+    <strong>The browser only allows USB access on a secure page.</strong>
+    <p>Open this page over HTTPS or from <code>http://localhost</code>, not as a file. The README shows how to
+      run a local server.</p>
+  </div>
+
+  <nav aria-label="Steps">
+    <ol class="stepper">
+      <li id="nav-1" class="is-current"><span class="num" aria-hidden="true">1</span><span class="lbl">Connect</span></li>
+      <li id="nav-2" class="is-locked"><span class="num" aria-hidden="true">2</span><span class="lbl">Back up</span></li>
+      <li id="nav-3" class="is-locked"><span class="num" aria-hidden="true">3</span><span class="lbl">Choose firmware</span></li>
+      <li id="nav-4" class="is-locked"><span class="num" aria-hidden="true">4</span><span class="lbl">Write</span></li>
+      <li id="nav-5" class="is-locked"><span class="num" aria-hidden="true">5</span><span class="lbl">Done</span></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section id="step-1" class="step is-current" aria-labelledby="h-1">
+    <div class="step-head">
+      <span class="num" aria-hidden="true">1</span>
+      <h2 id="h-1">Connect</h2>
+      <span id="state-1" class="state"></span>
+    </div>
+    <p id="card-status" class="summary" aria-live="polite">No card connected.</p>
+    <div class="step-body">
+      <p id="connect-hint" class="hint">Plug the card straight into this computer and close OBS, llmon and anything
+        else that uses it. Then press Connect and pick the card from the browser's list.</p>
+
+      <div id="card-panel" class="panel" hidden>
+        <dl class="facts">
+          <div><dt>Board</dt><dd id="card-board"></dd></div>
+          <div><dt>Firmware</dt><dd id="card-runs"></dd></div>
+          <div id="card-build-row" hidden><dt>Build</dt><dd id="card-build"></dd></div>
+        </dl>
+        <p id="card-note" class="hint"></p>
+        <div id="restart-row" class="row" hidden>
+          <button id="restart" type="button" class="quiet">Restart</button>
+          <span class="hint">The picture drops out for about two seconds.</span>
+        </div>
+      </div>
+      <p id="restart-result" class="msg" role="status" hidden></p>
+
+      <div id="rom-note" class="msg warn" hidden>
+        <strong>This card is in recovery mode.</strong>
+        <p>It has no working firmware, usually after an interrupted write, so the chip's built-in loader (the
+          "ROM loader") answers instead. You can write firmware as usual, but the card can't tell which board it
+          is. Check the marking on the chip or the card's label and choose the board below.</p>
+      </div>
+      <div id="s-note" class="msg warn" hidden>
+        <strong>This is an MS2130S, which this page doesn't support yet.</strong>
+        <p>Use the open-ms2130-flash program on Linux or macOS instead. Nothing on the card was changed.</p>
+      </div>
+
+      <details id="board-details" class="more" hidden>
+        <summary id="board-summary">Wrong board?</summary>
+        <p><label for="board">Board</label>
+          <select id="board">
+            <option value="">As detected</option>
+            <option value="MS2130">MS2130</option>
+            <option value="MS2131">MS2131</option>
+          </select></p>
+        <p class="hint">Only for a card in recovery mode, or one that was given the other board's firmware. A
+          firmware file made for the other board is still refused.</p>
+      </details>
+
+      <div class="row">
+        <button id="connect" type="button" class="primary">Connect</button>
+        <span id="connect-why" class="hint"></span>
+      </div>
+
+      <div id="connect-error" class="msg bad" role="alert" hidden>
+        <strong>Couldn't connect.</strong>
+        <p id="connect-error-text"></p>
+        <details id="linux-help" class="more" hidden>
+          <summary>Linux: let the browser use the card</summary>
+          <p>Create <code>/etc/udev/rules.d/70-ms2130-webflash.rules</code> with these three lines:</p>
+          <pre class="code">KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2130", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2131", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uaccess"</pre>
+          <p>Then run <code>sudo udevadm control --reload</code>, unplug the card, plug it back in and press
+            Connect. A browser installed as a Snap or Flatpak may still be blocked.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="step-2" class="step is-locked" aria-labelledby="h-2">
+    <div class="step-head">
+      <span class="num" aria-hidden="true">2</span>
+      <h2 id="h-2">Back up</h2>
+      <button id="toggle-2" type="button" class="quiet small" hidden>Show</button>
+      <span id="state-2" class="state">Locked</span>
+    </div>
+    <p id="backup-status" class="summary" aria-live="polite">Connect a card first.</p>
+    <div id="body-2" class="step-body" hidden>
+      <p id="backup-intro">Saves the firmware that's on the card now as a file, so you can always go back.</p>
+      <div class="row">
+        <button id="backup" type="button" class="primary" disabled>Back up</button>
+        <a id="backup-link" class="download" hidden>Save it again</a>
+        <span id="backup-hint" class="hint"></span>
+      </div>
+      <div id="prog-backup" class="prog" hidden>
+        <progress id="bar-backup" value="0" max="1" aria-label="Backup progress"></progress>
+        <p><span id="text-backup" role="status"></span> <span id="time-backup" class="time"></span></p>
+      </div>
+      <p id="backup-private" class="hint" hidden>On an MS2131 the backup includes the card's serial number, so keep
+        the file to yourself.</p>
+      <div id="backup-gate">
+        <p class="gate"><label><input id="have-backup" type="checkbox"> I already have a backup, or I don't need
+            one</label></p>
+        <p class="hint">Writing erases the card, so it stays locked until you back up or tick this.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="step-3" class="step is-locked" aria-labelledby="h-3">
+    <div class="step-head">
+      <span class="num" aria-hidden="true">3</span>
+      <h2 id="h-3">Choose firmware</h2>
+      <button id="toggle-3" type="button" class="quiet small" hidden>Show</button>
+      <span id="state-3" class="state">Locked</span>
+    </div>
+    <p id="image-status" class="summary" aria-live="polite">Connect a card first.</p>
+    <div id="body-3" class="step-body" hidden>
+      <fieldset class="sources">
+        <legend>Get the firmware from</legend>
+        <label class="source"><input type="radio" name="source" id="src-file" checked>
+          <span><strong>A file on this computer</strong>
+            <span class="hint">A <code>.bin</code> from the <a id="link-releases-pick">open-ms2130 releases
+              page</a>, or a backup you want to restore.</span></span></label>
+        <!-- RELEASE IMAGES: the two choices below are placeholders. The page does not download
+             firmware yet. They need images served from the page's own origin with a small JSON
+             index (see "Hosted images" in the README and loadReleaseImage() in src/app.js), and
+             connect-src in the Content-Security-Policy above has to allow 'self' then. -->
+        <label class="source is-off"><input type="radio" name="source" id="src-release" disabled>
+          <span><strong>Latest release</strong> <span class="tag">coming later</span><br><span class="hint">The newest released version.</span></span></label>
+        <label class="source is-off"><input type="radio" name="source" id="src-main" disabled>
+          <span><strong>Latest main build</strong> <span class="tag">coming later</span><br><span class="hint">Newest fixes, less tested.</span></span></label>
+      </fieldset>
+      <p class="file-row"><label for="image">Firmware file</label>
+        <input id="image" type="file" accept=".bin,application/octet-stream"></p>
+      <dl id="image-facts" class="facts" hidden>
+        <div><dt>Board</dt><dd id="image-board"></dd></div>
+        <div><dt>Size</dt><dd id="image-size"></dd></div>
+        <div><dt>File check</dt><dd id="image-check"></dd></div>
+        <div><dt>After writing</dt><dd id="image-start"></dd></div>
+      </dl>
+      <p id="image-warn" class="msg warn" role="status" hidden></p>
+
+      <div class="secondary">
+        <div class="row">
+          <button id="verify" type="button" class="quiet" disabled>Compare with the card</button>
+          <span class="hint">Optional. Checks whether the card already has this file. Nothing is written.</span>
+        </div>
+        <div id="prog-verify" class="prog" hidden>
+          <progress id="bar-verify" value="0" max="1" aria-label="Compare progress"></progress>
+          <p><span id="text-verify" role="status"></span> <span id="time-verify" class="time"></span></p>
+        </div>
+        <p id="verify-result" class="msg" role="status" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="step-4" class="step is-locked" aria-labelledby="h-4">
+    <div class="step-head">
+      <span class="num" aria-hidden="true">4</span>
+      <h2 id="h-4">Write</h2>
+      <span id="state-4" class="state">Locked</span>
+    </div>
+    <p id="flash-hint" class="summary" aria-live="polite">Connect a card first.</p>
+    <div id="body-4" class="step-body" hidden>
+      <p id="write-plan" class="hint"></p>
+      <p class="gate"><label><input id="restart-opt" type="checkbox" checked> Restart the card when it's
+          done</label>
+        <span id="restart-why" class="hint"></span></p>
+      <div class="row">
+        <button id="flash" type="button" class="danger" disabled>Write firmware</button>
+      </div>
+      <div id="prog-write" class="prog" hidden>
+        <progress id="bar-write" value="0" max="1" aria-label="Write progress"></progress>
+        <p><span id="text-write" role="status"></span> <span id="time-write" class="time"></span></p>
+      </div>
+    </div>
+
+    <div id="out-refused" class="msg warn" role="alert" hidden>
+      <strong>Refused. Nothing was written.</strong>
+      <p id="out-refused-text"></p>
+    </div>
+    <div id="out-trouble" class="msg bad" role="alert" hidden>
+      <strong>Couldn't talk to the card. Nothing was written.</strong>
+      <p id="out-trouble-text"></p>
+    </div>
+    <div id="out-broken" class="msg bad" role="alert" hidden>
+      <strong>The write was interrupted.</strong>
+      <p>The card has no working firmware now, but it isn't bricked: recovery mode (the chip's built-in loader)
+        can always take firmware again.</p>
+      <ol>
+        <li>If the card is still plugged in and connected in step 1, press "Write again".</li>
+        <li>If not, unplug the card and plug it back in. It's now in recovery mode.</li>
+        <li>Press Connect and pick "USB Video" (Vendor: 0x534D) from the list.</li>
+        <li>Choose the board in step 1: MS2130 or MS2131, as marked on the chip or the card's label.</li>
+        <li>Tick the box in step 2, choose the firmware file and write again.</li>
+      </ol>
+      <p id="out-broken-serial" hidden>This MS2131 was on the stock firmware, which erases the card's serial number
+        along with everything else. To get it back, write your backup first, then the new firmware.</p>
+      <p id="out-broken-text" class="hint"></p>
+    </div>
+    <div id="out-unread" class="msg bad" role="alert" hidden>
+      <strong>Written, but the page couldn't read it back to check.</strong>
+      <p>Leave the card plugged in. If it still shows as connected, press "Compare with the card" in step 3, or
+        write again. If not, replug it, connect and compare.</p>
+      <p id="out-unread-text" class="hint"></p>
+    </div>
+    <div id="out-mismatch" class="msg bad" role="alert" hidden>
+      <strong>The card doesn't match the file.</strong>
+      <p>Reading it back found a difference. Leave the card plugged in and write again. If it happens twice,
+        close other programs that use the card and try another USB port.</p>
+      <p id="out-mismatch-text" class="hint"></p>
+    </div>
+    <div id="out-rom" class="msg warn" role="alert" hidden>
+      <strong>The card restarted, but the chip didn't accept the firmware.</strong>
+      <p>It's in recovery mode now. Nothing is broken, and you don't need to replug it.</p>
+      <ol>
+        <li>Press Connect and pick "USB Video" (Vendor: 0x534D) from the list.</li>
+        <li>Choose the board in step 1.</li>
+        <li>Tick the box in step 2, choose a firmware file and write again.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="step-5" class="step is-locked" aria-labelledby="h-5">
+    <div class="step-head">
+      <span class="num" aria-hidden="true">5</span>
+      <h2 id="h-5">Done</h2>
+      <span id="state-5" class="state">Locked</span>
+    </div>
+    <p id="done-hint" class="summary">Nothing written yet.</p>
+    <div id="out-restarted" class="msg ok" role="status" hidden>
+      <strong>The card restarted and is running the new firmware.</strong>
+      <p>That's it. You can close this page and use the card.</p>
+      <p id="out-restarted-text" class="hint"></p>
+    </div>
+    <div id="out-replug" class="msg ok" role="status" hidden>
+      <strong>Written and checked. Now unplug the card and plug it back in.</strong>
+      <p>It keeps running the old firmware until you do. To see the new one here, press Connect afterwards.</p>
+      <p id="out-replug-text" class="hint"></p>
+    </div>
+    <div id="out-check" class="msg info" role="status" hidden>
+      <strong>Written and checked. The card should have restarted with the new firmware.</strong>
+      <p>The browser didn't hand the card back to this page, which is normal. Press Connect in step 1 to check.
+        If the card isn't in the list, unplug it and plug it back in.</p>
+      <p id="out-check-text" class="hint"></p>
+    </div>
+  </section>
+
+  <details id="details" class="details">
+    <summary>Details</summary>
+    <p class="hint">A log for bug reports. It never includes the card's serial number.</p>
+    <p id="result" class="notice" hidden></p>
+    <div class="row">
+      <button id="copy-log" type="button" class="quiet">Copy</button>
+      <span id="copy-status" class="hint" role="status"></span>
+    </div>
+    <pre id="log" tabindex="0" aria-label="Log"></pre>
+  </details>
+
+  <footer>
+    <p>For MacroSilicon MS2130 and MS2131 capture cards. The page runs entirely in this browser and makes no
+      network requests.</p>
+    <ul class="links">
+      <li>Firmware project: <a id="link-firmware">open-ms2130</a></li>
+      <li>Firmware files: <a id="link-releases">open-ms2130 releases</a></li>
+      <li>This page's source: <a id="link-project" hidden>repository</a>
+        <span id="project-unset" class="tag">not published yet</span></li>
+      <li>Licence: <a href="LICENSE">MIT</a>. No warranty.</li>
+    </ul>
+  </footer>
+</main>
+<div id="busy" class="busy" role="alert" hidden><strong>Writing. Don't unplug the card or close this
+    tab.</strong></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

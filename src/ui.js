@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: MIT
+//
+// What the page shows. render() takes a plain description of the state (a "view") and sets
+// texts, classes, hidden and disabled on the elements of index.html. Nothing here talks to a
+// card: src/app.js makes views from what really happens, src/demo.js makes them up.
+//
+// Only properties are set on elements that index.html already has, so the same code runs
+// against the stand-in for the page in tests/.
+//
+// A view:
+//   env       { webhid, secure, demo }
+//   busy      null | 'backup' | 'verify' | 'write' | 'restart'
+//   card      null | { text, board, firmware, s, build, canRestart }
+//             board = 'MS2130' | 'MS2131' | 'MS2130S' | null, firmware = 'open-ms2130' | 'stock' | 'rom',
+//             build = null | { id, count, dirty }
+//   cardGone  what to say instead of "No card connected." (or null)
+//   connectError  null | { text, linux }
+//   restartNote   null | { kind, text }       about the "Restart the card" button
+//   forced    the board the user chose, or null
+//   backup    { made, ticked, name, bytes, valid, error }
+//   image     null | { name, text, len, board, pid, hasCatch }
+//   imageError    null | text
+//   verifyResult  null | { kind, text }
+//   restart   { can, want, why }              the "Restart the card after writing" box
+//   outcome   null | { kind, text, stockSerial }
+//             kind = 'restarted' | 'replug' | 'check'   (written and checked)
+//                  | 'refused' | 'trouble' | 'broken' | 'unread' | 'mismatch' | 'rom'
+
+import { LINKS } from './links.js';
+
+export const $ = (id) => document.getElementById(id);
+
+const SUCCESS = ['restarted', 'replug', 'check'];
+const OUTCOMES = [...SUCCESS, 'refused', 'trouble', 'broken', 'unread', 'mismatch', 'rom'];
+const SLOTS = { backup: 'backup', verify: 'verify', write: 'write' };
+
+// Steps 2 and 3 fold to one line once everything is ready for the write; "Show" opens them again
+const unfolded = { 2: false, 3: false };
+let lastView = null;
+
+function show(id, on) {
+  $(id).hidden = !on;
+}
+
+function text(id, t) {
+  $(id).textContent = t;
+}
+
+const RUNS = {
+  'open-ms2130': 'open-ms2130',
+  stock: 'Stock firmware (what the card came with)',
+  rom: 'None. The card is in recovery mode.',
+};
+
+const NOTES = {
+  'open-ms2130': 'Writing takes about half a minute.',
+  stock: 'The stock firmware is slow: about a minute to back up and a minute and a half to write.',
+  rom: '',
+};
+
+const BACKUP_TIME = {
+  'open-ms2130': 'About 20 seconds.',
+  stock: 'About a minute on the stock firmware.',
+  rom: 'About 25 seconds.',
+};
+
+const WRITE_TIME = {
+  'open-ms2130': 'about half a minute',
+  stock: 'about a minute and a half on the stock firmware',
+  rom: 'about 40 seconds',
+};
+
+export function fmtBytes(n) {
+  return `${String(n).replace(/\B(?=(\d{3})+$)/g, ',')} bytes`;
+}
+
+export function fmtTime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function flashHint(v, board, backedUp, done) {
+  if (!v.card) return 'Connect a card first.';
+  if (v.card.s) return "The MS2130S isn't supported yet.";
+  if (!backedUp) return 'Back up first (step 2), or tick the box there.';
+  if (!v.image) return 'Choose a firmware file first (step 3).';
+  if (!board) return 'Choose the board first (step 1).';
+  if (v.busy === 'write') return `Writing ${v.image.name} to the ${board}.`;
+  if (v.busy === 'restart' && !v.restartNote) return 'Written and checked. Restarting the card.';
+  if (done) return `${v.image.name} is on the ${board}.`;
+  return `Ready to write ${v.image.name} to the ${board}.`;
+}
+
+function backupSummary(v, supported) {
+  const b = v.backup;
+  if (!v.card) return 'Connect a card first.';
+  if (!supported) return "This card isn't supported.";
+  if (v.busy === 'backup') return 'Reading the card.';
+  if (b.error) return b.error;
+  if (b.made) {
+    const what = b.valid ? 'a complete firmware' : 'not a firmware that can start';
+    return `Saved as ${b.name} (${fmtBytes(b.bytes)}, ${what}). Check that it's in your downloads folder.`;
+  }
+  if (b.ticked) return 'Skipped.';
+  if (v.card.firmware === 'rom') return 'A card in recovery mode has nothing to back up. Tick the box to go on.';
+  return 'Not backed up yet.';
+}
+
+function imageWarning(v, board) {
+  const img = v.image;
+  if (!img || !v.card || v.card.s) return null;
+  if (img.board && board && img.board !== board) {
+    return `This file is for the ${img.board}. The card is an ${board}. It won't be written.`;
+  }
+  if (!img.board && img.pid) return "This file is for a board this page doesn't know. It won't be written.";
+  if (!img.board && !v.forced) {
+    return "This file doesn't say which board it's for. It won't be written unless you choose the board in step 1.";
+  }
+  return null;
+}
+
+/** Set the whole page from a view (see the top of this file) */
+export function render(v) {
+  lastView = v;
+  const card = v.card;
+  const busy = v.busy;
+  const usable = v.env.webhid && v.env.secure;
+  const supported = !!card && !card.s;
+  const board = v.forced ?? card?.board ?? null;
+  const backedUp = v.backup.made || v.backup.ticked;
+  const out = v.outcome?.kind ?? null;
+  const success = SUCCESS.includes(out);
+  const ready = supported && !!v.image && backedUp && !!board;
+
+  show('demo-note', !!v.env.demo);
+  show('no-webhid', !v.env.webhid);
+  show('insecure', v.env.webhid && !v.env.secure);
+
+  // 1 Connect
+  text('card-status', card ? card.text : v.cardGone ?? 'No card connected.');
+  $('connect').disabled = !!busy || !usable;
+  text('connect', card ? 'Connect another card' : 'Connect');
+  $('connect').className = card ? 'quiet' : 'primary';
+  text('connect-why', !v.env.webhid ? "This browser can't do this." : !v.env.secure ? "Doesn't work at this address." : '');
+  show('connect-hint', !card);
+  show('card-panel', supported);
+  if (supported) {
+    let boardText = card.board ?? (v.forced ? `${v.forced} (your choice)` : 'Unknown. Choose it below.');
+    if (card.board && v.forced && v.forced !== card.board) boardText = `${v.forced} (your choice; the card says ${card.board})`;
+    text('card-board', boardText);
+    text('card-runs', RUNS[card.firmware]);
+    show('card-build-row', !!card.build);
+    if (card.build) {
+      text('card-build', `${card.build.id}, commit ${card.build.count}${card.build.dirty ? ', with local changes' : ''}`);
+    }
+    text('card-note', NOTES[card.firmware]);
+  }
+  show('restart-row', supported && !!card.canRestart);
+  $('restart').disabled = !!busy;
+  show('restart-result', !!v.restartNote);
+  if (v.restartNote) {
+    $('restart-result').className = `msg ${v.restartNote.kind}`;
+    text('restart-result', v.restartNote.text);
+  }
+  const rom = supported && card.firmware === 'rom';
+  show('rom-note', rom);
+  show('s-note', !!card && card.s);
+  show('board-details', supported);
+  text('board-summary', rom ? 'Choose the board' : 'Wrong board?');
+  if (rom && !v.forced) $('board-details').open = true;
+  $('board').disabled = !!busy;
+  show('connect-error', !!v.connectError);
+  if (v.connectError) {
+    text('connect-error-text', v.connectError.text);
+    show('linux-help', !!v.connectError.linux);
+  }
+
+  // 2 Back up
+  const fold2 = ready && v.backup.made && busy !== 'backup';
+  show('body-2', supported && (!fold2 || unfolded[2]));
+  show('toggle-2', fold2);
+  text('toggle-2', unfolded[2] ? 'Hide' : 'Show');
+  text('backup-status', backupSummary(v, supported));
+  $('backup-status').className = v.backup.error && busy !== 'backup' ? 'summary bad' : 'summary';
+  $('backup').disabled = !supported || !!busy;
+  text('backup', v.backup.made ? 'Back up again' : 'Back up');
+  $('backup').className = backedUp ? 'quiet' : 'primary';
+  show('backup-link', !!v.backup.made);
+  text('backup-hint', supported && !v.backup.made ? BACKUP_TIME[card.firmware] : '');
+  show('backup-private', supported && board === 'MS2131');
+  $('have-backup').disabled = !!busy;
+  show('backup-intro', !v.backup.made);
+  show('backup-gate', !v.backup.made);
+
+  // 3 Choose the firmware
+  const fold3 = ready && busy !== 'verify' && !v.verifyResult && !imageWarning(v, board);
+  show('body-3', supported && (!fold3 || unfolded[3]));
+  show('toggle-3', fold3);
+  text('toggle-3', unfolded[3] ? 'Hide' : 'Show');
+  let imageText = 'No file chosen yet.';
+  if (!card) imageText = 'Connect a card first.';
+  else if (!supported) imageText = "This card isn't supported.";
+  else if (v.imageError) imageText = v.imageError;
+  else if (v.image) imageText = v.image.text;
+  text('image-status', imageText);
+  $('image-status').className = supported && v.imageError ? 'summary bad' : 'summary';
+  $('image').disabled = !!busy;
+  show('image-facts', !!v.image);
+  if (v.image) {
+    text('image-board', v.image.board ?? (v.image.pid ? "A board this page doesn't know" : "The file doesn't say"));
+    text('image-size', fmtBytes(v.image.len));
+    text('image-check', 'Passed');
+    text('image-start', v.image.hasCatch ? 'The card can restart by itself' : 'Unplug the card and plug it back in');
+  }
+  const warning = imageWarning(v, board);
+  show('image-warn', !!warning);
+  text('image-warn', warning ?? '');
+  $('verify').disabled = !supported || !v.image || !!busy;
+  show('verify-result', !!v.verifyResult);
+  if (v.verifyResult) {
+    $('verify-result').className = `msg ${v.verifyResult.kind}`;
+    text('verify-result', v.verifyResult.text);
+  }
+
+  // 4 Write
+  show('body-4', ready);
+  text('flash-hint', flashHint(v, board, backedUp, success));
+  $('flash').disabled = !ready || !!busy;
+  text('flash', success || out ? 'Write again' : 'Write firmware');
+  $('flash').className = success ? 'quiet' : 'danger';
+  if (ready) {
+    text('write-plan', `Erases the card, writes the file and checks it. Takes ${WRITE_TIME[card.firmware]}.`);
+  }
+  $('restart-opt').disabled = !v.restart.can || !!busy;
+  $('restart-opt').checked = v.restart.can && v.restart.want;
+  text('restart-why', v.restart.can
+    ? 'Otherwise the new firmware starts the next time you plug the card in.'
+    : `${v.restart.why ?? "This card can't restart by itself."} Unplug it and plug it back in afterwards.`);
+  for (const kind of OUTCOMES) show(`out-${kind}`, out === kind);
+  if (out && out !== 'rom') text(`out-${out}-text`, v.outcome.text ?? '');
+  show('out-broken-serial', out === 'broken' && !!v.outcome.stockSerial);
+  show('busy', busy === 'write');
+
+  // 5 Done
+  show('done-hint', !success);
+
+  // Which step is where
+  const steps = [
+    supported && board ? 'done' : 'open', // a card without firmware: not done until the board is chosen
+    !supported ? 'locked' : backedUp ? 'done' : 'open',
+    !supported ? 'locked' : v.image ? 'done' : 'open',
+    !ready ? 'locked' : success ? 'done' : 'open',
+    success ? 'done' : 'locked',
+  ];
+  const current = steps.findIndex((s) => s === 'open');
+  const problem = out && !success ? 3 : card?.s || v.connectError ? 0 : -1;
+  steps.forEach((s, i) => {
+    const n = i + 1;
+    const cls = `is-${s}${i === current ? ' is-current' : ''}${i === problem ? ' is-problem' : ''}`;
+    $(`step-${n}`).className = `step ${cls}`;
+    $(`nav-${n}`).className = cls;
+    if (i === current) $(`nav-${n}`).setAttribute?.('aria-current', 'step');
+    else $(`nav-${n}`).removeAttribute?.('aria-current');
+    text(`state-${n}`, i === problem ? 'Needs attention' : s === 'done' ? 'Done' : s === 'locked' ? 'Locked' : '');
+  });
+}
+
+/**
+ * The progress of one operation. slot = 'backup' | 'verify' | 'write';
+ * p = null hides it, else { label, fraction }: fraction 0..1, or null while there is nothing to count.
+ */
+export function progress(slot, p) {
+  const id = SLOTS[slot];
+  show(`prog-${id}`, !!p);
+  if (!p) return;
+  const bar = $(`bar-${id}`);
+  if (p.fraction === null || p.fraction === undefined) {
+    bar.removeAttribute?.('value');
+  } else {
+    bar.max = 1000;
+    bar.value = Math.round(Math.min(1, Math.max(0, p.fraction)) * 1000);
+  }
+  text(`text-${id}`, p.label);
+}
+
+export function elapsed(slot, seconds) {
+  text(`time-${SLOTS[slot]}`, seconds === null ? '' : `${fmtTime(seconds)} so far`);
+}
+
+/** One line for the "Details" log. Callers never pass a serial number: no code here has one. */
+export function log(line) {
+  const el = $('log');
+  el.textContent += `${new Date().toLocaleTimeString()}  ${line}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+/** The last result in the words of the native tool, kept with the log under "Details" */
+export function lastResult(kind, message) {
+  const el = $('result');
+  el.className = `notice ${kind}`;
+  el.textContent = message;
+  el.hidden = false;
+  for (const line of message.split('\n')) log(line);
+}
+
+export function clearResult() {
+  $('result').hidden = true;
+}
+
+async function copyLog() {
+  const all = ($('result').hidden ? '' : `${$('result').textContent}\n\n`) + $('log').textContent;
+  try {
+    await navigator.clipboard.writeText(all);
+    text('copy-status', 'Copied.');
+  } catch {
+    text('copy-status', "The browser didn't allow it. Select the text below and copy it.");
+  }
+}
+
+/** The parts of the page that never change: the links and the copy button */
+export function setup() {
+  for (const [id, url] of [['link-firmware', LINKS.firmware], ['link-releases', LINKS.releases],
+    ['link-releases-pick', LINKS.releases], ['link-project', LINKS.project]]) {
+    if (!url) continue;
+    const a = $(id);
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+  }
+  show('link-project', !!LINKS.project);
+  show('project-unset', !LINKS.project);
+  $('copy-log').addEventListener('click', copyLog);
+  for (const n of [2, 3]) {
+    $(`toggle-${n}`).addEventListener('click', () => {
+      unfolded[n] = !unfolded[n];
+      if (lastView) render(lastView);
+    });
+  }
+}
