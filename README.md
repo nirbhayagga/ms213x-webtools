@@ -8,7 +8,7 @@ It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://
 
 This is a separate project, not part of open-ms2130 and not affiliated with MacroSilicon. I contribute to open-ms2130, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
 
-> **Status: early.** The page has backed up, compared and written real MS2130 and MS2131 cards, from open-ms2130, from the stock firmware and in recovery mode, in Chrome on Linux. Windows, Edge and some settings are untried: see [What has been tried](#what-has-been-tried), and start with a spare card if you have one.
+> **Status: early.** The page has backed up, compared and written real MS2130 and MS2131 cards, from open-ms2130, from the stock firmware and in recovery mode, in Chromium on Linux, and an MS2131 on Windows 11. Chrome and Edge themselves, macOS and some settings are untried: see [What has been tried](#what-has-been-tried), and start with a spare card if you have one.
 
 ## What it does
 
@@ -173,7 +173,7 @@ then run `sudo udevadm control --reload`, unplug the card and plug it back in. (
 
 ## What has been tried
 
-On real cards, with Chrome and Chromium 149 on Linux:
+On real cards, with ungoogled Chromium 149 on Linux:
 
 | | MS2131 | MS2130 |
 |---|---|---|
@@ -188,7 +188,9 @@ On real cards, with Chrome and Chromium 149 on Linux:
 | Settings: latency, first copy, "Save as default" | yes | no |
 | Settings: picture shape, HDR, jack level | no | no |
 
-Not tried at all: Windows, macOS, Edge, and status and settings while a capture runs.
+On Windows 11, with ungoogled Chromium and an MS2131 that runs open-ms2130: connect, backup, the settings section, and a write of the tested main build with the restart after it. Nothing else has been tried on Windows, and no MS2130 there.
+
+Not tried at all: Google Chrome and Edge themselves (the page uses nothing they lack), macOS, and status and settings while a capture runs.
 
 The protocol and every check also run against simulated cards in the [tests](#tests). If you try one of the untried cases, an issue with what happened is welcome, whether it worked or not; [Testing an untried case](#testing-an-untried-case) says what to look at.
 
