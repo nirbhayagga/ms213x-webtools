@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // The parts of scripts/check-release.mjs that need no network: what it reads from the two
-// answers and when it asks for a build.
+// answers and when it asks for a build. Also what the workflow that runs it may and may not do.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { upstreamTag, siteTag, decide, checkHook, SITE_INDEX, HOOK_PREFIX } from '../scripts/check-release.mjs';
 import { buildIndex } from '../scripts/fetch-firmware.mjs';
+import { ROOT } from '../scripts/collect-site.mjs';
 
 test('the release tag comes from tag_name, and a missing or odd one is an error', () => {
   assert.equal(upstreamTag({ tag_name: 'v0.3.0' }), 'v0.3.0');
@@ -44,4 +47,20 @@ test('only a Cloudflare Pages deploy hook is accepted, and a refused one is not 
 
 test('the site address is the published one', () => {
   assert.equal(SITE_INDEX, 'https://ms213x-webtools.pages.dev/firmware/index.json');
+});
+
+test('the workflow runs on a schedule or by hand only, on main, with read access', () => {
+  const yml = readFileSync(join(ROOT, '.github/workflows/release-check.yml'), 'utf8');
+  const on = yml.slice(yml.indexOf('\non:'), yml.indexOf('\npermissions:'));
+  assert.match(on, /schedule:\s*\n\s*- cron: '\d+ \d+ \* \* \*'/, 'once a day');
+  assert.match(on, /workflow_dispatch:/);
+  assert.doesNotMatch(on, /push|pull_request/, 'nothing a fork or a pull request can start');
+  assert.match(yml, /\npermissions:\n  contents: read\n/);
+  assert.match(yml, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(yml, /persist-credentials: false/);
+  assert.match(yml, /run: node scripts\/check-release\.mjs\n/);
+  // the hook reaches the one step that uses it, as an environment variable, never a command line
+  assert.equal(yml.split('secrets.CLOUDFLARE_DEPLOY_HOOK').length, 2);
+  assert.match(yml, /env:\n\s+CLOUDFLARE_DEPLOY_HOOK: \$\{\{ secrets\.CLOUDFLARE_DEPLOY_HOOK \}\}/);
+  assert.doesNotMatch(yml, /CLOUDFLARE_API_TOKEN|wrangler/);
 });

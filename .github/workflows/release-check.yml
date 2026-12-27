@@ -1,0 +1,38 @@
+name: Release check
+
+# Once a day: does the site still offer the newest open-ms2130 release? If not, asks Cloudflare
+# Pages for a new build through a deploy hook, an address that can only start a build of this
+# site (README, "Publishing"). Holds no Cloudflare token. Without the hook, as in a fork, it
+# only reports.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Compare the newest release with the site
+        env:
+          CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-release.mjs

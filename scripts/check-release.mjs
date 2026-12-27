@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 //
 // Asks whether the published site still offers the newest open-ms2130 release, and if not,
-// asks Cloudflare Pages to build the site again. Node 20 or later, no packages.
+// asks Cloudflare Pages to build the site again. Run once a day by
+// .github/workflows/release-check.yml; Node 20 or later, no packages.
 //
 //   node scripts/check-release.mjs [--dry-run]
 //
