@@ -2,6 +2,8 @@
 
 A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change. On a card that already runs open-ms2130 it also shows the card's status and changes its settings. The repository is `ms213x-webtools`.
 
+**Open it: <https://ms213x-webtools.pages.dev/>** (Chrome or Edge on a computer; Firefox and Safari have no WebHID).
+
 It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://github.com/columna1/open-ms2130) firmware, and runs the same checks before it erases anything.
 
 This is a separate project, not part of open-ms2130 and not affiliated with MacroSilicon. I contribute to open-ms2130, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
