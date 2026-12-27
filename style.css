@@ -73,6 +73,7 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; fo
 .step.is-problem { border-color: var(--bad); }
 .step.is-current + .step, .step.is-problem + .step { border-top-color: transparent; }
 .step.is-current + .details, .step.is-problem + .details { border-top-color: transparent; }
+.step.is-current + details.tool, .step.is-problem + details.tool { border-top-color: transparent; }
 .step-head { display: flex; align-items: center; gap: 0.65rem; }
 .step-head h2 { flex: 1 1 auto; }
 .step-head .num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--edge); border-radius: 4px; color: var(--muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -110,6 +111,37 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; fo
 .panel > .hint { margin: 0; padding: 0.55rem 0.9rem; border-top: 1px solid var(--line); }
 .panel > .hint:empty { display: none; }
 .panel > .row { margin: 0; padding: 0.55rem 0.9rem; border-top: 1px solid var(--line); }
+
+/* Card status and settings: two sections below the steps that open, without a number */
+details.tool { padding: 0.9rem 0; border-top: 1px solid var(--line); }
+details.tool > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.75rem; }
+details.tool > summary::before { content: "+"; flex: none; width: 0.8rem; color: var(--muted); font-weight: 600; }
+details.tool[open] > summary::before { content: "\2212"; }
+details.tool > summary::-webkit-details-marker { display: none; }
+/* Not for this card: greyed, and a click opens nothing (the keyboard still can: there is nothing inside then) */
+details.tool.is-off > summary { cursor: default; pointer-events: none; }
+details.tool.is-off .tool-name, details.tool.is-off > summary::before { color: var(--muted); opacity: 0.6; }
+.tool-name { font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
+.digest { flex: 1 1 14rem; color: var(--muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+.tool-body { margin: 0.75rem 0 0 1.55rem; }
+.tool-body > .facts, .tool-body .more > .facts { margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.tool-body .more > .facts { border-top: 1px solid var(--line); }
+.setting { padding: 0.45rem 0; border-top: 1px solid var(--line); }
+.setting:first-child { border-top: 0; padding-top: 0; }
+.setting .row { margin: 0; gap: 0.35rem 0.75rem; }
+.setting label { flex: 0 0 11rem; font-size: 0.875rem; font-weight: 600; }
+.setting p { margin: 0.25rem 0 0; }
+.setting .saved, .setting .now { color: var(--muted); font-size: 0.875rem; }
+.setting .now { color: var(--fg); font-variant-numeric: tabular-nums; }
+.setting input[type="range"] { flex: 0 1 12rem; accent-color: var(--fg); }
+.setting details.what { margin: 0.2rem 0 0; }
+.setting details.what > summary { font-size: 0.8rem; }
+.warn-text { color: var(--warn); }
+.notes { margin: 0.6rem 0 0; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+button.link { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 2px; }
+button.link:disabled { border: 0; background: none; text-decoration: none; }
+select:disabled, input:disabled { color: var(--muted); cursor: not-allowed; }
+@media (max-width: 34rem) { .tool-body { margin-left: 0; } .setting label { flex-basis: 100%; } }
 
 /* Controls */
 button, select, input { font: inherit; color: inherit; }

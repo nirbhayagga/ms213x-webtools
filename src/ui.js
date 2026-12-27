@@ -30,6 +30,28 @@
 //   outcome   null | { kind, text, stockSerial }
 //             kind = 'restarted' | 'replug' | 'check'   (written and checked)
 //                  | 'refused' | 'trouble' | 'broken' | 'unread' | 'mismatch' | 'rom'
+//   tools     "Card status" and "Settings" below the steps: two sections that open. Their
+//             texts are made in src/status.js. Whether they are open is the page's own business
+//             (a <details> each): nothing here opens or closes them.
+//             summary   the one line next to "Card status", useful while it is closed
+//             ready     the card is one that has status and settings: the rest is shown
+//             live      null | { input, sending, link, latency, colour, hdr, clocks, firmware }
+//                       the first four are shown at once, the rest under "More"; colour, hdr
+//                       and clocks are null when the card has no such line
+//             error     null | text: the last read failed
+//             auto      the "Every 2 seconds" box
+//             settingsSummary  the one line next to "Settings"
+//             noSave    null | text: why nothing can be saved on this card
+//             settings  null | { latency, pillarbox, firstcopy, hdr, jack }, each
+//                       { shown, why, value, now, saved, same, note, extremeWhy }
+//                       shown = the board has it, why = null | why the control is off,
+//                       value = what the control is set to (a jack level in dB, -74 = muted),
+//                       now = null | the live value in words, where the control cannot say it,
+//                       saved = what the card starts with, in words, same = that is the live
+//                       value and was saved (nothing to save),
+//                       note = null | { kind, text } about the last change,
+//                       extremeWhy (latency) = null | why "Extreme" cannot be chosen
+//             busy 'setting' = a setting is being changed
 
 import { LINKS } from './links.js';
 
@@ -38,6 +60,9 @@ export const $ = (id) => document.getElementById(id);
 const SUCCESS = ['restarted', 'replug', 'check'];
 const OUTCOMES = [...SUCCESS, 'refused', 'trouble', 'broken', 'unread', 'mismatch', 'rom'];
 const SLOTS = { backup: 'backup', verify: 'verify', write: 'write' };
+export const SETTING_NAMES = Object.freeze(['latency', 'pillarbox', 'firstcopy', 'hdr', 'jack']);
+const NO_TOOLS = { summary: 'Connect a card first.', settingsSummary: 'Connect a card first.', ready: false, live: null, error: null,
+  auto: false, noSave: null, settings: null };
 
 // Steps 2 and 3 fold to one line once everything is ready for the write; "Show" opens them again
 const unfolded = { 2: false, 3: false };
@@ -280,6 +305,53 @@ export function render(v) {
   show('done-hint', !success);
   show('again-row', success && ready);
   $('again').disabled = !!busy;
+
+  // Card status and settings: below the steps, and no part of them
+  const t = v.tools ?? NO_TOOLS;
+  text('tools-status', t.summary);
+  // greyed while the card has neither (no card, stock firmware, recovery mode, an MS2130S)
+  for (const id of ['tools', 'settings']) $(id).className = t.ready ? 'tool' : 'tool is-off';
+  show('tools-body', !!t.ready);
+  show('live-facts', !!t.live);
+  show('live-more', !!t.live);
+  if (t.live) {
+    for (const line of ['input', 'sending', 'link', 'latency', 'firmware']) text(`live-${line}`, t.live[line]);
+    for (const line of ['colour', 'hdr', 'clocks']) {
+      show(`live-${line}-row`, t.live[line] !== null);
+      text(`live-${line}`, t.live[line] ?? '');
+    }
+  }
+  $('refresh').disabled = !!busy || !t.ready;
+  $('auto-refresh').disabled = !t.ready;
+  $('auto-refresh').checked = !!t.ready && !!t.auto;
+  show('live-error', !!t.error);
+  text('live-error', t.error ?? '');
+  text('settings-status', t.settingsSummary ?? '');
+  show('settings-box', !!t.settings);
+  text('settings-nosave', t.noSave ?? '');
+  for (const name of SETTING_NAMES) {
+    const s = t.settings?.[name];
+    show(`row-${name}`, !!s?.shown);
+    if (!s?.shown) continue;
+    $(`set-${name}`).disabled = !!busy || !!s.why;
+    $(`set-${name}`).value = s.value ?? '';
+    show(`now-${name}`, !s.why && !!s.now);
+    text(`now-${name}`, s.now ?? '');
+    show(`saved-${name}`, !s.why);
+    text(`saved-${name}`, s.same ? 'Saved as default' : s.saved ?? '');
+    // nothing to save when the card already starts with this value
+    show(`save-${name}`, !s.why && !s.same && !t.noSave);
+    $(`save-${name}`).disabled = !!busy || !!s.why || !!s.same || !!t.noSave;
+    show(`why-${name}`, !!s.why || !!s.extremeWhy);
+    text(`why-${name}`, s.why ?? s.extremeWhy ?? '');
+    show(`note-${name}`, !!s.note);
+    if (s.note) {
+      $(`note-${name}`).className = `msg ${s.note.kind}`;
+      text(`note-${name}`, s.note.text);
+    }
+  }
+  $('lat-extreme').disabled = !!t.settings?.latency?.extremeWhy;
+  show('extreme-warn', !t.settings?.latency?.extremeWhy);
 
   // Which step is where
   const steps = [

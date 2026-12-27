@@ -1,6 +1,6 @@
 # ms213x-webtools
 
-A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change.
+A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change. On a card that already runs open-ms2130 it also shows the card's status and changes its settings. The repository is `open-ms2130-webflash`.
 
 It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://github.com/columna1/open-ms2130) firmware, and runs the same checks before it erases anything.
 
@@ -19,6 +19,31 @@ The page has five steps. The current one is highlighted, later ones are locked a
 5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
 "Details" at the bottom has the log in the native tool's words, with a copy button. It never contains a serial number.
+
+### Status and settings
+
+Below the steps, for a connected card that runs open-ms2130: what `open-ms2130-ctl` shows and sets, as far as it needs no command line. Two sections that open, **both closed at first**, and nothing in them writes firmware. They only exist on open-ms2130: before a card is connected, on stock firmware, in recovery mode (the ROM loader) and on an MS2130S both are greyed, have nothing inside, and say why in their one line ("Needs open-ms2130 on the card. This card runs the stock firmware."). Nothing is sent to such a card for them. **The card is only read while one of them is open**: opening a section reads what it shows, and with both closed the page sends the card nothing for them.
+
+- **Card status**, read-only. Closed, it is one line, for example `2560x1440 at 60 Hz in · YUY2 2560x1440 at 30 fps out · USB 3 · Low latency` (or "No signal", "Not streaming", or that nothing was read yet); it is from the last read and does not change while the section is closed. Open, it has four lines: the HDMI input (size and rate), what goes out over USB (format, size, rate, streaming or not), the USB link and the latency mode. "More" has the colour format, on an MS2131 the HDR setting, the memory and USB bus clocks (status protocol 16 / 20 or later) and the build with its status protocol. "Refresh" reads again. "Every 2 seconds" is off until ticked, because a read takes time from a running video; it waits while anything else uses the card, while the section is closed or the tab is hidden, and stops when the card leaves or stops answering.
+- **The rate in "Over USB" is the one the card really sends** while a stream shows the input (status page 8, the output's timing). When that differs from what the capture program asked for, both are shown: "at 30 fps (60 asked for)". Without that page, or without a stream, it is the rate that was asked for.
+- **Settings**, one row each: the control shows the value the card has now, next to it what the card starts with ("Card starts with Low", "(built in)" when nothing was saved), and "Save as default" when the two differ. Closed, the section says how many settings there are and which were changed since the card started.
+
+  | Setting | Values | Needs |
+  |---|---|---|
+  | Latency | Tear-free, Low, Extreme | Extreme: status protocol 20 or later |
+  | Keep the picture's shape (pillarbox) | On, Off | |
+  | First copy of 30 fps games | On, Off | status protocol 15 or later |
+  | HDR on HDMI OUT | On, Off | an MS2131 |
+  | 3.5 mm output level | -73 to +6 dB, or muted | an MS2131 with the jack codec |
+
+  What a setting does is behind "What is this?" in its row. A setting the firmware on the card lacks is off, with one line that says why; one the board cannot have (HDR and the jack on an MS2130) is not shown. A change the card turns down, or one that does not get through, is said so in the row, and the control then shows what the card really has. **Extreme overclocks the card** (its memory and its USB bus clock): the row says so, the page asks before it sets it, and says how to get back. After a change the page reads the settings and the status pages once more, whichever section is open.
+- **Not here, on purpose:** the two overclock switches on their own (`fast-sdram`, `fast-usb`: Extreme is the one switch for both, and the firmware's own description of them is "an overclock, so off by default"), `usb2`, `hpd`, `fit`, test patterns and blanking, EDIDs, "reset all saved settings" (it also drops a saved EDID), register and flash dumps, and everything for the MS2130S. Use `open-ms2130-ctl` for those.
+- A value from firmware newer than the page (a clock, a size, a format) is shown as its number ("value 5"), never as something else. The page knows the values up to status protocol 21.
+- With status protocol 21, a 2560x1440 YUY2 stream at 60 or 50 fps raises the clocks by itself while it runs, in every latency setting: the "Clocks" line then says 273 MHz and, from a 60 Hz source, 309 MHz. That is not Extreme, which goes to 282 and 320 MHz. A status read during such a stream can cost a frame.
+
+The layouts are those of `docs/registers.md` of open-ms2130 ("USB HID Vendor Protocol": status pages `0xA1`, settings op `0xA2`) and of `tools/open_ms2130_ctl.c`. The pages with the flash's unique ID (5, 6 and 10), which is the card's USB serial number, are never read.
+
+**Not tried on a card yet:** all of it. See [the checklist](#status-and-settings-on-a-card).
 
 ### Starting the new firmware without a replug
 
@@ -64,6 +89,7 @@ Checks before anything is erased, the same as the native tool:
 - **"Latest release" and "Latest main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
 - **The restart without a replug needs open-ms2130 from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.
+- **Status and settings while a capture runs** is what they are for, so OBS may stay open for those. But a second program that talks to the card's HID interface at the same moment (llmon, `open-ms2130-ctl`) can take the page's answer or get the page's: a line may then be wrong until the next refresh, and a setting may be reported as not taken. The page cannot see or prevent that.
 
 ## Nothing is uploaded
 
@@ -142,6 +168,25 @@ Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated
 | `failed-readback` | written, but the read-back broke off |
 | `mismatch` | written, but the card holds something else |
 | `restart-button` | the "Restart" button was used |
+| `status` | an MS2131 with a picture coming in and a stream running: both sections closed, one line each |
+| `status-stock` | a card on stock firmware: both sections greyed, with the reason |
+| `status-recovery` | a card in recovery mode: both sections greyed, with the reason |
+| `status-unread` | connected, nothing read yet: the card is only read once a section is opened |
+| `status-open` | "Card status" opened: the four lines most people want |
+| `status-more` | "Card status" with "More" opened: colour, HDR, clocks, firmware |
+| `status-no-signal` | status: nothing on HDMI IN, no program capturing, refreshing by itself |
+| `status-ms2130` | an MS2130, both sections opened: no HDR and no 3.5 mm output |
+| `status-60fps` | 2560x1440 at 60 fps: the higher clocks such a stream runs at, under "More" |
+| `status-slower` | the card sends fewer frames than the program asked for |
+| `status-newer-firmware` | firmware newer than this page: a value it has no name for is shown as its number |
+| `status-failed` | the card did not answer when its status was read |
+| `settings-open` | "Settings" opened: one row each, with what the card starts with |
+| `settings-extreme` | latency set to Extreme, before the card was restarted for its memory test |
+| `settings-old-firmware` | older open-ms2130: Extreme cannot be chosen, and a setting it lacks is off with the reason |
+| `settings-no-store` | a card whose flash is too small to save settings |
+| `setting-changing` | a setting is being changed: everything waits |
+| `setting-saved` | a setting was saved as the card's default |
+| `setting-refused` | the card did not take a setting, and one could not be saved |
 
 ## Run it locally
 
@@ -175,6 +220,8 @@ node --test
 
 The tests run the real modules against simulated cards (`tests/sim.js`, after `tests/flash_tool_test.c` of open-ms2130): a flash array behind the HID ops, with a stand-in for WebHID's `HIDDevice` in front that refuses every report that does not fit the card's report descriptor, as a HID class driver does. There are cards with open-ms2130 (report ID 1), with stock firmware and in the ROM loader (no report ID), an MS2131 with a serial number, a cable that is pulled in the middle of a write, an erase that takes its time and firmware that answers with zeros. `tests/app.test.js` clicks through the page's script with a stand-in for the DOM.
 
+For status and settings, the simulated open-ms2130 card answers the status pages and the settings op as its status protocol (18, 19, 20 and 21, whose 2560x1440 stream at 60 fps runs at clocks that 20 does not have) and its board have them; stock firmware and the ROM loader answer none of it. It writes down every settings report and every status page that was asked for, and counts reports that arrive while the answer of the one before is still unread, which is what two users of the card at once look like. `tests/status.test.js` covers `src/status.js` on its own: every line, values without a name, and that nothing is sent to a card that cannot have it. `tests/status-page.test.js` runs the page: what the section shows for each kind of card, that nothing is read while both sections are closed or during a backup, compare, write or restart, a read in flight when one of those starts, the slow refresh, and each setting with a change that is turned down, a save that fails and a report that does not get through.
+
 For the restart, the simulated open-ms2130 card answers status pages (protocol 18 or 19, restart bit set or not) and the restart command with each result code, leaves USB once its answer was read, and comes back as firmware, as the ROM loader, or never. `SimHid` in `tests/sim.js` stands in for `navigator.hid`: `getDevices()`, the chooser and the `connect` / `disconnect` events, with the permission for the returning card kept or lost. `tests/reload.test.js` covers every branch, and that the command is never sent when a condition fails; `tests/app-reload.test.js` runs the whole page through them (one part of it waits the real 10 s); `tests/demo.test.js` renders every demo state and holds the demo to not reaching a device; `tests/ui.test.js` checks what the steps show after a failed write, after a checked one, and for a card in recovery mode.
 
 `tests/hosted.test.js` covers the hosted images with a stand-in for `fetch()`: no index, a broken one, a download that does not match, GitHub not answering, an image for the wrong board. `tests/fetch-firmware.test.js` covers the parts of the script that need no network. No test makes a real request.
@@ -200,7 +247,9 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 | `src/flash.js` | the three operations: backup, verify, write (with the serial number of the MS2131) |
 | `tests/` | the simulated cards and the tests |
 
-`protocol.js`, `image.js`, `flash.js` and `reload.js` know nothing about the browser. They take a transport with `set(cmd, timeoutMs)` and `get()` for one 8-byte feature report, so the same code runs in the page and in the tests.
+`protocol.js`, `image.js`, `flash.js`, `reload.js` and `status.js` know nothing about the browser. They take a transport with `set(cmd, timeoutMs)` and `get()` for one 8-byte feature report, so the same code runs in the page and in the tests.
+
+**One user of the card at a time.** A second report replaces an answer that was not read yet, so `src/app.js` lets exactly one thing talk to the card. `state.busy` is the gate: a backup, compare, write, restart or settings change sets it, and nothing else starts while it is set. The status reads do not set it (the page would go grey every two seconds); they queue behind each other, one only starts while `state.busy` is clear, and an operation that starts while one is in flight sets `state.busy` first and then waits for that read to end before its first report.
 
 ## First hardware test
 
@@ -231,6 +280,17 @@ For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the
 - During the write: do the texts keep up (erasing, writing page n of m, reading back), is the red "don't unplug" bar visible, and does it go away as soon as the write is over?
 - Is the result in step 5 (or the failure in step 4) scrolled into view, and can it be misread?
 - Narrow window (about 420 px), light and dark, and the whole flow with the keyboard only.
+
+### Status and settings on a card
+
+Nothing of this has been tried on a card. With an MS2131 and an MS2130 that run open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
+
+1. Connect and open "Card status" and its "More". Every line should say what `open-ms2130-ctl status` says: input, output, USB link, latency, clocks, build. Change the source's mode, start and stop a capture, pull the HDMI cable, and press "Refresh" each time.
+2. Tick "Every 2 seconds" with a capture running in OBS. The lines should follow, the capture should not stutter visibly, and a backup started meanwhile should come out byte for byte as before (compare it with the native tool's).
+3. Each setting: change it here, check with `open-ms2130-ctl latency` (`pillarbox`, `first-copy`, `hdr`, `jack-level`) that the card has it, and that the picture or the sound really changed. Save it, replug, connect: the control and "Saved as default" should both show it. Change it with the tool, press "Refresh": the page should follow.
+4. Extreme, on a spare card: the question, then "Extreme" in both places and the line about the memory test. Save, press "Restart": the clocks line should then show what `status` shows. Set it back to Low and save.
+5. MS2131: HDR with an HDR monitor on HDMI OUT; the jack level by ear, from +6 dB down to muted. A card without the jack codec should show that row off with its reason.
+6. MS2130: no HDR and no jack row. Firmware with status protocol 18 or 19: "Extreme" cannot be chosen and the row says why.
 
 ### If a write is interrupted
 

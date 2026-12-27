@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { makePage } from './page.js';
 
@@ -110,5 +111,186 @@ test('a card in recovery mode is not pushed to back up', () => {
     assert.equal($('backup').className, 'primary', name);
     assert.equal($('backup-intro').hidden, false, name);
     assert.equal($('backup-status').textContent, 'Not backed up yet.', name);
+  }
+});
+
+test('card status and settings: two sections that open', () => {
+  const names = ['latency', 'pillarbox', 'firstcopy', 'hdr', 'jack'];
+  const rows = () => names.filter((n) => !$(`row-${n}`).hidden);
+  // both are <details>, closed in the page as it is delivered, and "More" inside the first too
+  for (const id of ['tools', 'live-more', 'settings']) {
+    const tag = page.html.match(new RegExp(`<details id="${id}"[^>]*>`))[0];
+    assert.ok(!/\bopen\b/.test(tag), `${id} is closed at first`);
+  }
+  assert.ok(!/(tools|settings|live-more)'\)\.open/.test(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8')), 'rendering opens and closes neither');
+  // no card, and cards that have neither: one line each, nothing inside
+  for (const [name, line] of [['start', 'Connect a card first.'], ['connected-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'],
+    ['status-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'], ['connected-rom', 'The card is in recovery mode: write firmware first.'], ['status-recovery', 'The card is in recovery mode: write firmware first.'],
+    ['connected-s', "The MS2130S isn't supported here."]]) {
+    render(view(name));
+    assert.equal($('tools-status').textContent, line, name);
+    assert.equal($('settings-status').textContent, line, name);
+    assert.equal($('tools-body').hidden, true, name);
+    assert.equal($('settings-box').hidden, true, name);
+    assert.equal($('tools').className, 'tool is-off', name);
+    assert.equal($('settings').className, 'tool is-off', name);
+    assert.equal($('refresh').disabled, true, name);
+    assert.equal($('auto-refresh').disabled, true, name);
+    assert.equal($('auto-refresh').checked, false, name);
+  }
+  // connected, nothing read: both lines say so
+  // greyed in the page as it is delivered too, and a click on a greyed one opens nothing
+  assert.match(page.html, /<details id="tools" class="tool is-off">/);
+  assert.match(page.html, /<details id="settings" class="tool is-off">/);
+  assert.match(readFileSync(new URL('../style.css', import.meta.url), 'utf8'), /details\.tool\.is-off > summary \{[^}]*pointer-events: none/);
+  assert.match(page.html, /<title>open-ms2130 web tools<\/title>/);
+  assert.match(page.html, /<h1>open-ms2130 web tools<\/h1>/);
+  assert.ok(!/web flasher/i.test(page.html));
+  render(view('status-unread'));
+  assert.equal($('tools').className, 'tool');
+  assert.equal($('settings').className, 'tool');
+  assert.equal($('tools-status').textContent, 'Not read yet. Open this to read the card.');
+  assert.equal($('settings-status').textContent, 'Not read yet. Open this to read the card.');
+  assert.equal($('live-facts').hidden, true);
+  assert.equal($('live-more').hidden, true);
+  assert.equal($('settings-box').hidden, true);
+  // an MS2131: the line that is there while it is closed, four lines inside, the rest under "More"
+  render(view('status'));
+  assert.equal($('tools-status').textContent, '2560x1440 at 60 Hz in · YUY2 2560x1440 at 30 fps out · USB 3 · Tear-free latency');
+  assert.equal($('settings-status').textContent, '5 settings, all as the card starts');
+  assert.equal($('tools-body').hidden, false);
+  assert.equal($('live-input').textContent, '2560x1440 at 60 Hz');
+  assert.equal($('live-sending').textContent, 'Streaming: YUY2 2560x1440 at 30 fps');
+  assert.equal($('live-link').textContent, 'USB 3 (SuperSpeed)');
+  assert.equal($('live-latency').textContent, 'Tear-free');
+  const first = page.html.slice(page.html.indexOf('id="live-facts"'), page.html.indexOf('id="live-more"'));
+  assert.deepEqual([...first.matchAll(/<dd id="live-([a-z]+)"/g)].map((m) => m[1]), ['input', 'sending', 'link', 'latency']);
+  const more = page.html.slice(page.html.indexOf('id="live-more"'), page.html.indexOf('id="refresh"'));
+  assert.deepEqual([...more.matchAll(/<dd id="live-([a-z]+)"/g)].map((m) => m[1]), ['colour', 'hdr', 'clocks', 'firmware']);
+  assert.equal($('live-colour').textContent, 'RGB, full range, 8-bit');
+  assert.equal($('live-hdr-row').hidden, false);
+  assert.equal($('live-clocks').textContent, 'Memory 210 MHz, USB bus 250 MHz');
+  assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 20');
+  // the settings: one row each; the control has the live value, next to it what the card starts with
+  assert.deepEqual(rows(), names);
+  assert.equal($('set-latency').value, '0');
+  assert.equal($('saved-latency').textContent, 'Card starts with Tear-free (built in)');
+  assert.equal($('save-latency').hidden, false);
+  assert.equal($('saved-pillarbox').textContent, 'Saved as default');
+  assert.equal($('save-pillarbox').hidden, true, 'nothing to save');
+  assert.equal($('save-pillarbox').disabled, true);
+  assert.equal($('set-jack').value, '6');
+  assert.equal($('now-jack').hidden, false, 'a slider needs its value in words');
+  assert.equal($('now-jack').textContent, '+6 dB');
+  assert.equal($('now-latency').hidden, true);
+  assert.equal($('lat-extreme').disabled, false);
+  assert.equal($('refresh').disabled, false);
+  for (const name of names) {
+    assert.equal($(`set-${name}`).disabled, false, name);
+    assert.equal($(`why-${name}`).hidden, true, name);
+    assert.equal($(`note-${name}`).hidden, true, name);
+  }
+  // the warning about Extreme is on the page itself, in the row, not behind "What is this?"
+  assert.match(page.html, /<option id="lat-extreme" value="2">Extreme \(overclocks\)<\/option>/);
+  assert.equal($('extreme-warn').hidden, false);
+  const latency = page.html.slice(page.html.indexOf('id="row-latency"'), page.html.indexOf('id="row-pillarbox"'));
+  assert.ok(latency.indexOf('id="extreme-warn"') < latency.indexOf('<details'), 'before the part that opens');
+  assert.match(latency, /id="extreme-warn"[^>]*>Extreme overclocks the card\./);
+  assert.match(latency, /memory and USB clocks further\s+above what they were made for/);
+  // the explanations are behind a disclosure in each row
+  assert.equal([...page.html.matchAll(/<summary>What is this\?<\/summary>/g)].length, 5);
+  // an MS2130 has no HDR and no jack: not there at all
+  render(view('status-ms2130'));
+  assert.deepEqual(rows(), ['latency', 'pillarbox', 'firstcopy']);
+  assert.equal($('live-hdr-row').hidden, true);
+  assert.equal($('settings-status').textContent, '3 settings, all as the card starts');
+  // Extreme is shown as Extreme, with what is still to do
+  render(view('settings-extreme'));
+  assert.match($('tools-status').textContent, /· Extreme latency$/);
+  assert.equal($('live-latency').textContent, 'Extreme');
+  assert.equal($('set-latency').value, '2');
+  assert.equal($('note-latency').className, 'msg info');
+  assert.equal($('settings-status').textContent, '5 settings. Changed since the card started: Latency (Extreme)');
+  // older firmware: what it lacks is off, with one line that says why
+  render(view('settings-old-firmware'));
+  assert.equal($('lat-extreme').disabled, true);
+  assert.equal($('extreme-warn').hidden, true);
+  assert.equal($('why-latency').textContent, 'Extreme needs newer firmware on the card.');
+  assert.equal($('set-latency').disabled, false);
+  assert.equal($('set-firstcopy').disabled, true);
+  assert.equal($('save-firstcopy').hidden, true);
+  assert.equal($('saved-firstcopy').hidden, true);
+  assert.equal($('why-firstcopy').hidden, false);
+  assert.equal($('why-firstcopy').textContent, 'The firmware on the card is from before this setting.');
+  assert.equal($('set-jack').disabled, true);
+  assert.equal($('now-jack').hidden, true);
+  assert.equal($('live-clocks-row').hidden, true);
+  // newer firmware: a value without a name is a number; protocol 21: the clocks of 60 fps
+  render(view('status-newer-firmware'));
+  assert.equal($('live-clocks').textContent, 'Memory value 5, USB bus value 3');
+  render(view('status-60fps'));
+  assert.equal($('live-clocks').textContent, 'Memory 273 MHz, USB bus 309 MHz');
+  assert.equal($('live-sending').textContent, 'Streaming: YUY2 2560x1440 at 60 fps');
+  render(view('status-slower'));
+  assert.equal($('live-sending').textContent, 'Streaming: YUY2 2560x1440 at 30 fps (60 asked for)');
+  // the read failed: said so, and "Refresh" is there to try again
+  render(view('status-failed'));
+  assert.equal($('tools-status').textContent, "Couldn't read the card.");
+  assert.equal($('tools-body').hidden, false);
+  assert.equal($('live-facts').hidden, true);
+  assert.equal($('live-more').hidden, true);
+  assert.equal($('settings-box').hidden, true);
+  assert.equal($('live-error').hidden, false);
+  assert.equal($('refresh').disabled, false);
+  // nowhere to save: no save buttons, and the section says why
+  render(view('settings-no-store'));
+  assert.match($('settings-nosave').textContent, /can't save settings/);
+  for (const name of names) {
+    assert.equal($(`save-${name}`).hidden, true, name);
+    assert.equal($(`save-${name}`).disabled, true, name);
+    assert.equal($(`set-${name}`).disabled, false, name);
+  }
+  // results of a change
+  render(view('setting-saved'));
+  assert.equal($('note-latency').className, 'msg ok');
+  assert.equal($('saved-latency').textContent, 'Saved as default');
+  render(view('setting-refused'));
+  assert.equal($('note-hdr').className, 'msg warn');
+  assert.equal($('note-jack').className, 'msg bad');
+  assert.equal($('set-jack').value, '-20');
+  assert.equal($('now-jack').textContent, '-20 dB');
+  assert.equal($('note-latency').hidden, true);
+  // while anything runs, nothing here can be started
+  for (const busy of ['setting', 'backup', 'verify', 'write', 'restart']) {
+    render(view('status', { busy }));
+    assert.equal($('refresh').disabled, true, busy);
+    for (const name of names) {
+      assert.equal($(`set-${name}`).disabled, true, `${busy} ${name}`);
+      assert.equal($(`save-${name}`).disabled, true, `${busy} ${name}`);
+    }
+  }
+  render(view('status-no-signal'));
+  assert.equal($('auto-refresh').checked, true);
+  assert.equal($('live-input').textContent, 'No signal');
+  assert.equal($('live-colour-row').hidden, true);
+  assert.equal($('tools-status').textContent, 'No signal · Not streaming · USB 3 · Tear-free latency');
+});
+
+test('the demo opens the sections a state is about, and only those', async () => {
+  const { show } = await import('../src/demo.js');
+  const open = () => ['tools', 'live-more', 'settings'].filter((id) => $(id).open);
+  show('status-open');
+  assert.deepEqual(open(), ['tools']);
+  show('status-more');
+  assert.deepEqual(open(), ['tools', 'live-more']);
+  show('settings-open');
+  assert.deepEqual(open(), ['settings']);
+  for (const name of ['status', 'status-unread', 'connected-open', 'start', 'writing']) {
+    show(name);
+    assert.deepEqual(open(), [], name);
+  }
+  for (const name of Object.keys(STATES).filter((n) => /^settings?-/.test(n))) {
+    show(name);
+    assert.ok($('settings').open, name);
   }
 });

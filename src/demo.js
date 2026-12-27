@@ -10,6 +10,7 @@ import { $, render, progress, elapsed, log, lastResult, setup } from './ui.js';
 const OPEN = { text: 'MS2131, running open-ms2130', board: 'MS2131', firmware: 'open-ms2130', s: false,
   build: { id: '6bff1cea', count: 412, dirty: false }, canRestart: true };
 const OPEN_OLD = { ...OPEN, build: { id: '1f3a9c20', count: 371, dirty: false }, canRestart: false };
+const OPEN_2130 = { ...OPEN, text: 'MS2130, running open-ms2130', board: 'MS2130' };
 const STOCK = { text: 'MS2131, running the stock firmware', board: 'MS2131', firmware: 'stock', s: false, build: null, canRestart: false };
 const ROM = { text: 'ROM loader (MS2130 or MS2131, it cannot tell which)', board: null, firmware: 'rom', s: false, build: null, canRestart: false };
 const S = { text: 'MS2130S, running the stock firmware', board: 'MS2130S', firmware: 'stock', s: true, build: null, canRestart: false };
@@ -25,8 +26,46 @@ const TIMES = 'Write 11.1 s, read 17.2 s.';
 const CAN = { can: true, want: true, why: null };
 const NO_STOCK = { can: false, want: true, why: 'Only a card that runs open-ms2130 can restart by itself.' };
 
+// "Card status" and "Settings". The texts are what src/status.js makes for such a card
+// (tests/status-page.test.js compares them).
+const DIGEST = '2560x1440 at 60 Hz in · YUY2 2560x1440 at 30 fps out · USB 3 · Tear-free latency';
+const NO_TOOLS = { ready: false, live: null, error: null, auto: false, noSave: null, settings: null };
+const LIVE = {
+  input: '2560x1440 at 60 Hz',
+  sending: 'Streaming: YUY2 2560x1440 at 30 fps',
+  link: 'USB 3 (SuperSpeed)',
+  latency: 'Tear-free',
+  colour: 'RGB, full range, 8-bit',
+  hdr: 'Off',
+  clocks: 'Memory 210 MHz, USB bus 250 MHz',
+  firmware: 'Build 6bff1cea, commit 412, status protocol 20',
+};
+const setting = (value, saved, same = false, now = null) => ({ shown: true, why: null, value, now, saved, same, note: null });
+const SETTINGS = {
+  latency: { ...setting('0', 'Card starts with Tear-free (built in)'), extremeWhy: null },
+  pillarbox: setting('1', 'Card starts with On', true),
+  firstcopy: setting('1', 'Card starts with On (built in)'),
+  hdr: setting('0', 'Card starts with Off (built in)'),
+  jack: setting('6', 'Card starts with +6 dB (built in)', false, '+6 dB'),
+};
+const TOOLS = { summary: DIGEST, settingsSummary: '5 settings, all as the card starts', ready: true, live: LIVE, error: null, auto: false,
+  noSave: null, settings: SETTINGS };
+const BEFORE = 'The firmware on the card is from before this setting.';
+
+/** What the section shows for a card when a state says nothing else */
+function toolsFor(card) {
+  const off = (summary) => ({ ...NO_TOOLS, summary, settingsSummary: summary });
+  if (!card) return off('Connect a card first.');
+  if (card.s) return off("The MS2130S isn't supported here.");
+  if (card.firmware === 'rom') return off('The card is in recovery mode: write firmware first.');
+  if (card.firmware !== 'open-ms2130') return off('Needs open-ms2130 on the card. This card runs the stock firmware.');
+  return TOOLS;
+}
+
 function view(over) {
+  const tools = over.tools ?? toolsFor(over.card ?? null);
   return {
+    tools,
     env: { webhid: true, secure: true, demo: true },
     busy: null,
     card: null,
@@ -44,6 +83,7 @@ function view(over) {
     restart: { can: false, want: true, why: null },
     outcome: null,
     ...over,
+    tools,
   };
 }
 
@@ -156,6 +196,101 @@ export const STATES = {
     about: 'the "Restart the card" button was used',
     view: view({ card: OPEN, restartNote: { kind: 'ok', text: 'The card restarted.' } }),
   },
+  status: {
+    about: 'an MS2131 with a picture coming in and a stream running: both sections closed, one line each',
+    view: view({ card: OPEN }),
+  },
+  'status-stock': { about: 'a card on stock firmware: both sections greyed, with the reason', view: view({ card: STOCK }) },
+  'status-recovery': { about: 'a card in recovery mode: both sections greyed, with the reason', view: view({ card: ROM }) },
+  'status-unread': {
+    about: 'connected, nothing read yet: the card is only read once a section is opened',
+    view: view({ card: OPEN, tools: { ...NO_TOOLS, ready: true, summary: 'Not read yet. Open this to read the card.',
+      settingsSummary: 'Not read yet. Open this to read the card.' } }),
+  },
+  'status-open': { about: '"Card status" opened: the four lines most people want', view: view({ card: OPEN }), open: ['tools'] },
+  'status-more': {
+    about: '"Card status" with "More" opened: colour, HDR, clocks, firmware',
+    view: view({ card: OPEN }),
+    open: ['tools', 'live-more'],
+  },
+  'status-no-signal': {
+    about: 'status: nothing on HDMI IN, no program capturing, refreshing by itself',
+    view: view({ card: OPEN, tools: { ...TOOLS, auto: true, summary: 'No signal · Not streaming · USB 3 · Tear-free latency',
+      live: { ...LIVE, input: 'No signal', colour: null, sending: 'Not streaming: YUY2 1920x1080 at 60 fps' } } }),
+    open: ['tools', 'live-more'],
+  },
+  'status-ms2130': {
+    about: 'an MS2130, both sections opened: no HDR and no 3.5 mm output',
+    view: view({ card: OPEN_2130, tools: { ...TOOLS, settingsSummary: '3 settings, all as the card starts', live: { ...LIVE, hdr: null },
+      settings: { ...SETTINGS, hdr: { shown: false }, jack: { shown: false } } } }),
+    open: ['tools', 'live-more', 'settings'],
+  },
+  'status-60fps': {
+    about: '2560x1440 at 60 fps: the higher clocks such a stream runs at, under "More"',
+    view: view({ card: OPEN, tools: { ...TOOLS, summary: '2560x1440 at 60 Hz in · YUY2 2560x1440 at 60 fps out · USB 3 · Tear-free latency',
+      live: { ...LIVE, sending: 'Streaming: YUY2 2560x1440 at 60 fps', clocks: 'Memory 273 MHz, USB bus 309 MHz',
+        firmware: 'Build 103ff9d4, commit 455, status protocol 21' } } }),
+    open: ['tools', 'live-more'],
+  },
+  'status-slower': {
+    about: 'the card sends fewer frames than the program asked for',
+    view: view({ card: OPEN, tools: { ...TOOLS, live: { ...LIVE, sending: 'Streaming: YUY2 2560x1440 at 30 fps (60 asked for)',
+      firmware: 'Build 103ff9d4, commit 455, status protocol 21' } } }),
+    open: ['tools'],
+  },
+  'status-newer-firmware': {
+    about: 'firmware newer than this page: a value it has no name for is shown as its number',
+    view: view({ card: OPEN, tools: { ...TOOLS,
+      live: { ...LIVE, clocks: 'Memory value 5, USB bus value 3', firmware: 'Build 9a41c7e2, commit 502, status protocol 22' } } }),
+    open: ['tools', 'live-more'],
+  },
+  'status-failed': {
+    about: 'the card did not answer when its status was read',
+    view: view({ card: OPEN, tools: { ...NO_TOOLS, ready: true, summary: "Couldn't read the card.", settingsSummary: "Couldn't read the card.",
+      error: "Couldn't read the card: The card did not answer within 2 s." } }),
+    open: ['tools'],
+  },
+  'settings-open': { about: '"Settings" opened: one row each, with what the card starts with', view: view({ card: OPEN }), open: ['settings'] },
+  'settings-extreme': {
+    about: 'latency set to Extreme, before the card was restarted for its memory test',
+    view: view({ card: OPEN, tools: { ...TOOLS, summary: DIGEST.replace('Tear-free', 'Extreme'),
+      settingsSummary: '5 settings. Changed since the card started: Latency (Extreme)', live: { ...LIVE, latency: 'Extreme' },
+      settings: { ...SETTINGS, latency: { ...setting('2', 'Card starts with Tear-free (built in)'), extremeWhy: null,
+        note: { kind: 'info', text: 'The fast memory clock is only used after a test when the card starts. Save Extreme as the default, ' +
+          'then restart the card.' } } } } }),
+    open: ['settings'],
+  },
+  'settings-old-firmware': {
+    about: 'older open-ms2130: Extreme cannot be chosen, and a setting it lacks is off with the reason',
+    view: view({ card: OPEN_OLD, tools: { ...TOOLS, settingsSummary: '3 settings, all as the card starts',
+      live: { ...LIVE, clocks: null, firmware: 'Build 1f3a9c20, commit 371, status protocol 14' },
+      settings: { ...SETTINGS, latency: { ...SETTINGS.latency, extremeWhy: 'Extreme needs newer firmware on the card.' },
+        firstcopy: { shown: true, why: BEFORE, note: null },
+        jack: { shown: true, why: 'This card has no 3.5 mm output that the firmware can set.', note: null } } } }),
+    open: ['tools', 'live-more', 'settings'],
+  },
+  'settings-no-store': {
+    about: 'a card whose flash is too small to save settings',
+    view: view({ card: OPEN, tools: { ...TOOLS, noSave: "This card can't save settings: its flash is too small." } }),
+    open: ['settings'],
+  },
+  'setting-changing': { about: 'a setting is being changed: everything waits', view: view({ card: OPEN, busy: 'setting' }), open: ['settings'] },
+  'setting-saved': {
+    about: 'a setting was saved as the card\'s default',
+    view: view({ card: OPEN, tools: { ...TOOLS, summary: DIGEST.replace('Tear-free', 'Low'), live: { ...LIVE, latency: 'Low' },
+      settings: { ...SETTINGS, latency: { ...setting('1', 'Card starts with Low', true), extremeWhy: null,
+        note: { kind: 'ok', text: 'Saved: the card starts with Low.' } } } } }),
+    open: ['settings'],
+  },
+  'setting-refused': {
+    about: 'the card did not take a setting, and one could not be saved',
+    view: view({ card: OPEN, tools: { ...TOOLS, settingsSummary: '5 settings. Changed since the card started: 3.5 mm level (-20 dB)',
+      settings: { ...SETTINGS,
+        hdr: { ...setting('0', 'Card starts with Off (built in)'), note: { kind: 'warn', text: "The card didn't take it. It is still set to Off." } },
+        jack: { ...setting('-20', 'Card starts with +6 dB (built in)', false, '-20 dB'),
+          note: { kind: 'bad', text: "Not saved. The card couldn't write the setting to its flash." } } } } }),
+    open: ['settings'],
+  },
 };
 
 /** Show one state. An unknown name shows the start state and lists the names in the log. */
@@ -164,6 +299,8 @@ export function show(name) {
   const state = STATES[name] ?? STATES.start;
   $('have-backup').checked = !!state.view.backup.ticked;
   render(state.view);
+  // "Card status", its "More" and "Settings" are closed unless the state is about what is inside
+  for (const id of ['tools', 'live-more', 'settings']) $(id).open = !!state.open?.includes(id);
   state.after?.();
   const names = Object.keys(STATES).join(', ');
   if (!STATES[name]) lastResult('warn', `No demo state "${name}". The states are: ${names}`);

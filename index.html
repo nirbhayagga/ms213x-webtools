@@ -8,14 +8,15 @@
      sent anywhere: firmware files and backups never leave this computer. -->
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'">
-<title>open-ms2130 web flasher</title>
+<title>open-ms2130 web tools</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header class="top">
-    <h1>open-ms2130 web flasher</h1>
-    <p class="lead">Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, right from this browser.
+    <h1>open-ms2130 web tools</h1>
+    <p class="lead">Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, right from this browser. On a
+      card that already runs open-ms2130, it also shows the card's status and changes its settings.
       Nothing is uploaded: firmware files and backups stay on this computer.</p>
   </header>
 
@@ -51,8 +52,9 @@
     </div>
     <p id="card-status" class="summary" aria-live="polite">No card connected.</p>
     <div class="step-body">
-      <p id="connect-hint" class="hint">Plug the card straight into this computer and close OBS, llmon and anything
-        else that uses it. Then press Connect and pick the card from the browser's list.</p>
+      <p id="connect-hint" class="hint">Plug the card straight into this computer, press Connect and pick the card
+        from the browser's list. Before you back up or write firmware, close OBS, llmon and anything else that uses
+        the card. To only look at its status and settings, a capture program can stay open.</p>
 
       <div id="card-panel" class="panel" hidden>
         <dl class="facts">
@@ -287,6 +289,126 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
       </div>
     </div>
   </section>
+
+  <!-- Not steps: what a card that runs open-ms2130 says about itself, and its ordinary settings
+       (src/status.js). Both are closed until asked for, and the card is only read while one is open.
+       Nothing here writes firmware. -->
+  <details id="tools" class="tool is-off">
+    <summary><span class="tool-name">Card status</span> <span id="tools-status" class="digest">Connect a card first.</span></summary>
+    <div id="tools-body" class="tool-body" hidden>
+      <dl id="live-facts" class="facts">
+        <div><dt>HDMI input</dt><dd id="live-input"></dd></div>
+        <div><dt>Over USB</dt><dd id="live-sending"></dd></div>
+        <div><dt>USB link</dt><dd id="live-link"></dd></div>
+        <div><dt>Latency</dt><dd id="live-latency"></dd></div>
+      </dl>
+      <details id="live-more" class="more">
+        <summary>More</summary>
+        <dl id="more-facts" class="facts">
+          <div id="live-colour-row" hidden><dt>Colour</dt><dd id="live-colour"></dd></div>
+          <div id="live-hdr-row" hidden><dt>HDR</dt><dd id="live-hdr"></dd></div>
+          <div id="live-clocks-row" hidden><dt>Clocks</dt><dd id="live-clocks"></dd></div>
+          <div><dt>Firmware</dt><dd id="live-firmware"></dd></div>
+        </dl>
+      </details>
+      <div class="row">
+        <button id="refresh" type="button" class="quiet">Refresh</button>
+        <label><input id="auto-refresh" type="checkbox"> Every 2 seconds</label>
+        <span class="hint">Leave that off while you record: a read can cost a frame.</span>
+      </div>
+      <p id="live-error" class="msg bad" role="status" hidden></p>
+    </div>
+  </details>
+
+  <details id="settings" class="tool is-off">
+    <summary><span class="tool-name">Settings</span> <span id="settings-status" class="digest">Connect a card first.</span></summary>
+    <div id="settings-box" class="tool-body" hidden>
+      <div id="row-latency" class="setting" hidden>
+        <div class="row">
+          <label for="set-latency">Latency</label>
+          <select id="set-latency"><option value="0">Tear-free</option><option value="1">Low</option><option id="lat-extreme" value="2">Extreme (overclocks)</option></select>
+          <span id="now-latency" class="now" hidden></span>
+          <span id="saved-latency" class="saved"></span>
+          <button id="save-latency" type="button" class="link">Save as default</button>
+        </div>
+        <p id="extreme-warn" class="hint warn-text">Extreme overclocks the card. Read "What is this?" before you choose it.</p>
+        <p id="why-latency" class="hint" hidden></p>
+        <p id="note-latency" class="msg" role="status" hidden></p>
+        <details class="more what">
+          <summary>What is this?</summary>
+          <p class="hint">Tear-free always shows whole frames, up to a frame later. Low is faster and can tear at some frame
+            rates. Extreme is Low with every latency option on: it runs the card's memory and USB clocks further
+            above what they were made for than any stream does by itself, which has only been tried on two cards, for
+            minutes. If the picture breaks up or the card drops off USB, close the capture program, replug the card,
+            then set Low here and save it.</p>
+        </details>
+      </div>
+      <div id="row-pillarbox" class="setting" hidden>
+        <div class="row">
+          <label for="set-pillarbox">Keep the picture's shape</label>
+          <select id="set-pillarbox"><option value="1">On</option><option value="0">Off</option></select>
+          <span id="now-pillarbox" class="now" hidden></span>
+          <span id="saved-pillarbox" class="saved"></span>
+          <button id="save-pillarbox" type="button" class="link">Save as default</button>
+        </div>
+        <p id="why-pillarbox" class="hint" hidden></p>
+        <p id="note-pillarbox" class="msg" role="status" hidden></p>
+        <details class="more what">
+          <summary>What is this?</summary>
+          <p class="hint">On adds black bars when the input and the output have different shapes. Off stretches the picture.</p>
+        </details>
+      </div>
+      <div id="row-firstcopy" class="setting" hidden>
+        <div class="row">
+          <label for="set-firstcopy">First copy of 30 fps games</label>
+          <select id="set-firstcopy"><option value="1">On</option><option value="0">Off</option></select>
+          <span id="now-firstcopy" class="now" hidden></span>
+          <span id="saved-firstcopy" class="saved"></span>
+          <button id="save-firstcopy" type="button" class="link">Save as default</button>
+        </div>
+        <p id="why-firstcopy" class="hint" hidden></p>
+        <p id="note-firstcopy" class="msg" role="status" hidden></p>
+        <details class="more what">
+          <summary>What is this?</summary>
+          <p class="hint">With Low latency and 30 fps output from a 60 Hz source: picks the earlier of the two copies of each
+            frame. Extreme always has it on.</p>
+        </details>
+      </div>
+      <div id="row-hdr" class="setting" hidden>
+        <div class="row">
+          <label for="set-hdr">HDR on HDMI OUT</label>
+          <select id="set-hdr"><option value="1">On</option><option value="0">Off</option></select>
+          <span id="now-hdr" class="now" hidden></span>
+          <span id="saved-hdr" class="saved"></span>
+          <button id="save-hdr" type="button" class="link">Save as default</button>
+        </div>
+        <p id="why-hdr" class="hint" hidden></p>
+        <p id="note-hdr" class="msg" role="status" hidden></p>
+        <details class="more what">
+          <summary>What is this?</summary>
+          <p class="hint">On lets the source see the HDR support of the monitor on HDMI OUT. The capture then shows HDR video
+            washed out. Off removes HDR, as the stock firmware does.</p>
+        </details>
+      </div>
+      <div id="row-jack" class="setting" hidden>
+        <div class="row">
+          <label for="set-jack">3.5 mm output level</label>
+          <input id="set-jack" type="range" min="-74" max="6" step="1" value="6" aria-describedby="now-jack">
+          <span id="now-jack" class="now" hidden></span>
+          <span id="saved-jack" class="saved"></span>
+          <button id="save-jack" type="button" class="link">Save as default</button>
+        </div>
+        <p id="why-jack" class="hint" hidden></p>
+        <p id="note-jack" class="msg" role="status" hidden></p>
+        <details class="more what">
+          <summary>What is this?</summary>
+          <p class="hint">From -73 dB to +6 dB; all the way left mutes it. Only the jack: USB audio and HDMI OUT stay as they are.</p>
+        </details>
+      </div>
+      <p class="hint notes">A change works at once and lasts until the card is unplugged; "Save as default" keeps
+        it. <span id="settings-nosave"></span></p>
+    </div>
+  </details>
 
   <details id="details" class="details">
     <summary>Details</summary>
