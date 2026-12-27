@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BG, RAISED, FG, MUTED, LINE = '#161616', '#1f1f1f', '#e6e6e6', '#9a9a9a', '#333333'
 
-NAME = 'open-ms2130 web tools'
+NAME = 'ms213x web tools'
 WHAT = ['Write open firmware to MS2130 and MS2131 HDMI capture',
         'cards, see their status and change their settings.',
         'Right from the browser, nothing to install.']
