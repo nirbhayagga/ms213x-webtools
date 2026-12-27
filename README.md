@@ -136,7 +136,83 @@ Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated
 
 **Publishing.** Cloudflare Pages builds the site itself from this repository (its Git integration), so no Cloudflare token is stored anywhere. Project settings: build command `npm run build`, output directory `site`, production branch `main`, environment variable `NODE_VERSION` = `22`. The command runs the tests, then the script above, then `scripts/collect-site.mjs`, which copies the files of the site (its list is in that script) into `site/`; a failing test publishes nothing. `_headers` there sets the security and cache headers, and `404.html` is what unknown addresses get. A push to main publishes. A new firmware release needs no push: once a day `.github/workflows/release-check.yml` compares the newest release with the one the site offers and, if they differ, asks Pages for a build through a deploy hook, an address kept in the repository secret `CLOUDFLARE_DEPLOY_HOOK` that can only start a build of this site. "Retry deployment" in the Pages dashboard does the same by hand. For "Latest main build", add `GITHUB_TOKEN` (a read-only token for public repositories) to the project's environment variables. `.github/workflows/ci.yml` only runs the tests.
 
-## The demo states
+## Run it locally
+
+From this folder:
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Then open <http://localhost:8000/> in Chrome or Edge. `--bind 127.0.0.1` keeps the server to this computer.
+
+### Linux: a udev rule is needed
+
+Chrome talks to the card through `/dev/hidraw*`, which normal users can't open. Without a rule the card shows up in the browser's list, but then the page says the browser could not open it. Create `/etc/udev/rules.d/70-ms213x-webtools.rules`:
+
+```
+KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2130", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2131", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uaccess"
+```
+
+then run `sudo udevadm control --reload`, unplug the card and plug it back in. (The file name has to sort before `73-seat-late.rules` for `uaccess` to work.) A browser installed as a Snap or Flatpak may still be blocked by its sandbox. Windows and macOS need nothing.
+
+## First hardware test
+
+For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the fastest case, and the best understood). Have the native `open-ms2130-flash` on Linux or macOS within reach as a way back.
+
+1. Make a backup with the native tool first (`open-ms2130-flash -r native.bin`), and note which board the card is.
+2. Close OBS, llmon and other programs that use the card. Serve the page (above), open it in Chrome or Edge, and open the browser's console (F12) to see errors the page might not show. Served from a plain folder, one error is expected there: a 404 for `firmware/index.json`.
+3. **Connect.** The page should name the board and the firmware correctly. On Linux, "could not open the card" means the udev rule is missing.
+4. **Backup.** It should take about the time in the table, and a 65,536 byte file should land in your downloads; step 2 names it and says "a complete firmware". Compare it with the native backup: `cmp native.bin ms2131-backup-*.bin` must print nothing. If the files differ, stop here and report it.
+5. **Compare with the card** (step 3) with the backup you just saved: it should say that the card matches the file. Then with a different image for the same board: "The card doesn't match", with the first difference. With an image for the other board: a warning as soon as it is chosen, and the compare is refused. "Details" has the same in the native tool's words ("Verified", "DIFFERENT at ...", "REFUSED").
+6. **Write** an open-ms2130 image for this board with "Restart the card when it's done" **unticked**. Do not unplug. Step 5 should say "Written and checked" and to unplug the card and plug it back in; "Details" should say "Verified: the flash matches the image".
+7. **Replug**, connect again: the card should start and the page should show the new firmware. On an MS2131, check with the native tool that the serial number is still there (`open-ms2130-ctl list`).
+8. Repeat 3 to 7 with the stock firmware on the card (write your backup back first), then once from the ROM loader (next section).
+
+**The restart without a replug** (MS2131 with an open-ms2130 that has status protocol 19 or later, and an image built with the feature):
+
+9. Connect. The card panel should show a build ID and the "Restart" button. Open "Details": there should be a line "Firmware status protocol 19, build ...". If the panel has no build ID, the status pages did not come through the browser: report that.
+10. Press **"Restart"**. The picture drops out for about two seconds. Note which of these the page says: "The card restarted." (the browser kept the permission and the page reconnected by itself: the hoped-for case), or "The card should have restarted. Press Connect to check." after about 10 s (the browser wanted the chooser again). Both are correct behaviour; which one happens on this browser is the open question. Check in the console that there are no errors either way.
+11. Choose the image; step 3 should say "The card can restart by itself" and the box in step 4 should be ticked. **Write.** After "Comparing" the progress should say "Restarting the card", and step 5 should then say "The card restarted and is running the new firmware" with the build ID (or the "should have restarted" text, as in 10). Check with `open-ms2130-ctl` that the card really runs the new build.
+12. Choose an image from before the feature (v0.1.x): the box should be off with the reason, and the write should end with the replug text. The same on a card with the stock firmware.
+
+**What to look at in the new layout:**
+
+- Is it clear at each moment which step is the current one, and why the later ones are locked?
+- After connecting: does the card panel say the right board and firmware, in words you would use?
+- Does the backup's download start, and does step 2 name the file?
+- Steps 2 and 3 fold to one line once everything is ready for the write ("Show" opens them). Does that help or get in the way?
+- During the write: do the texts keep up (erasing, writing page n of m, reading back), is the red "don't unplug" bar visible, and does it go away as soon as the write is over?
+- Is the result in step 5 (or the failure in step 4) scrolled into view, and can it be misread?
+- Narrow window (about 420 px), light and dark, and the whole flow with the keyboard only.
+
+### Status and settings on a card
+
+Parts of this passed on an MS2131 with Chrome on Linux: the status lines of point 1 (with a signal, without one, and with a 2560x1440 input), and latency, first copy and "Save as default" of point 3. The rest is open. With an MS2131 and an MS2130 that run open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
+
+1. Connect and open "Card status" and its "More". Every line should say what `open-ms2130-ctl status` says: input, output, USB link, latency, clocks, build. Change the source's mode, start and stop a capture, pull the HDMI cable, and press "Refresh" each time.
+2. Tick "Every 2 seconds" with a capture running in OBS. The lines should follow, the capture should not stutter visibly, and a backup started meanwhile should come out byte for byte as before (compare it with the native tool's).
+3. Each setting: change it here, check with `open-ms2130-ctl latency` (`pillarbox`, `first-copy`, `hdr`, `jack-level`) that the card has it, and that the picture or the sound really changed. Save it, replug, connect: the control and "Saved as default" should both show it. Change it with the tool, press "Refresh": the page should follow.
+4. Extreme, on a spare card: the question, then "Extreme" in both places and the line about the memory test. Save, press "Restart": the clocks line should then show what `status` shows. Set it back to Low and save.
+5. MS2131: HDR with an HDR monitor on HDMI OUT; the jack level by ear, from +6 dB down to muted. A card without the jack codec should show that row off with its reason.
+6. MS2130: no HDR and no jack row. Firmware with status protocol 18 or 19: "Extreme" cannot be chosen and the row says why.
+
+### If a write is interrupted
+
+The header page is written last, so a card whose write was interrupted has no header and can't start half a firmware. It isn't bricked: it comes up in recovery mode, where the chip's built-in ROM loader takes firmware again.
+
+- **Still plugged in:** press "Write again". The firmware that was running still runs from memory and takes the file.
+- **Unplugged, or replugged:** the card is now in recovery mode (`534d:2130`). Press Connect; it's a new device for the browser, listed as "USB Video" with Vendor: 0x534D. Choose the board in step 1, tick the box in step 2 (there's no working firmware to back up), choose the file and write. Then unplug the card and plug it back in.
+- **MS2131 that was on stock firmware:** the stock firmware erases the serial number along with everything else, so after an interrupted write the card has none. Write your full 64 KiB backup in recovery mode to get it back: a card without a serial number takes the one in the file.
+- **If the page can't do it:** `open-ms2130-flash -b ms2131 IMAGE` (or `-b ms2130`) on Linux or macOS, or `open-ms2130-flash.exe` on Windows, does the same through the ROM loader. A CH341A with a SOIC8 clip is the last resort.
+
+To try this on purpose with a spare card: start a write, pull the cable about halfway, plug it back in and follow the second point.
+
+## For development
+
+### The demo states
 
 `?demo=<state>` shows the page in one made-up state, to look at the layout without a card: <http://localhost:8000/?demo=writing>. A demo loads `src/demo.js` instead of `src/app.js`. It never loads the code that talks to a card, wires none of the page's buttons to anything, and says "Demo view" at the top. The states:
 
@@ -190,29 +266,7 @@ Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated
 | `setting-saved` | a setting was saved as the card's default |
 | `setting-refused` | the card did not take a setting, and one could not be saved |
 
-## Run it locally
-
-From this folder:
-
-```bash
-python3 -m http.server 8000 --bind 127.0.0.1
-```
-
-Then open <http://localhost:8000/> in Chrome or Edge. `--bind 127.0.0.1` keeps the server to this computer.
-
-### Linux: a udev rule is needed
-
-Chrome talks to the card through `/dev/hidraw*`, which normal users can't open. Without a rule the card shows up in the browser's list, but then the page says the browser could not open it. Create `/etc/udev/rules.d/70-ms213x-webtools.rules`:
-
-```
-KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2130", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2131", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uaccess"
-```
-
-then run `sudo udevadm control --reload`, unplug the card and plug it back in. (The file name has to sort before `73-seat-late.rules` for `uaccess` to work.) A browser installed as a Snap or Flatpak may still be blocked by its sandbox. Windows and macOS need nothing.
-
-## Tests
+### Tests
 
 No hardware and no packages needed, only Node.js (tried with version 22):
 
@@ -228,7 +282,7 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 
 `tests/hosted.test.js` covers the hosted images with a stand-in for `fetch()`: no index, a broken one, a download that does not match, GitHub not answering, an image for the wrong board. `tests/fetch-firmware.test.js` covers the parts of the script that need no network. No test makes a real request.
 
-## Layout
+### Layout
 
 | File | What it is |
 |---|---|
@@ -258,58 +312,6 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 `protocol.js`, `image.js`, `flash.js`, `reload.js` and `status.js` know nothing about the browser. They take a transport with `set(cmd, timeoutMs)` and `get()` for one 8-byte feature report, so the same code runs in the page and in the tests.
 
 **One user of the card at a time.** A second report replaces an answer that was not read yet, so `src/app.js` lets exactly one thing talk to the card. `state.busy` is the gate: a backup, compare, write, restart or settings change sets it, and nothing else starts while it is set. The status reads do not set it (the page would go grey every two seconds); they queue behind each other, one only starts while `state.busy` is clear, and an operation that starts while one is in flight sets `state.busy` first and then waits for that read to end before its first report.
-
-## First hardware test
-
-For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the fastest case, and the best understood). Have the native `open-ms2130-flash` on Linux or macOS within reach as a way back.
-
-1. Make a backup with the native tool first (`open-ms2130-flash -r native.bin`), and note which board the card is.
-2. Close OBS, llmon and other programs that use the card. Serve the page (above), open it in Chrome or Edge, and open the browser's console (F12) to see errors the page might not show. Served from a plain folder, one error is expected there: a 404 for `firmware/index.json`.
-3. **Connect.** The page should name the board and the firmware correctly. On Linux, "could not open the card" means the udev rule is missing.
-4. **Backup.** It should take about the time in the table, and a 65,536 byte file should land in your downloads; step 2 names it and says "a complete firmware". Compare it with the native backup: `cmp native.bin ms2131-backup-*.bin` must print nothing. If the files differ, stop here and report it.
-5. **Compare with the card** (step 3) with the backup you just saved: it should say that the card matches the file. Then with a different image for the same board: "The card doesn't match", with the first difference. With an image for the other board: a warning as soon as it is chosen, and the compare is refused. "Details" has the same in the native tool's words ("Verified", "DIFFERENT at ...", "REFUSED").
-6. **Write** an open-ms2130 image for this board with "Restart the card when it's done" **unticked**. Do not unplug. Step 5 should say "Written and checked" and to unplug the card and plug it back in; "Details" should say "Verified: the flash matches the image".
-7. **Replug**, connect again: the card should start and the page should show the new firmware. On an MS2131, check with the native tool that the serial number is still there (`open-ms2130-ctl list`).
-8. Repeat 3 to 7 with the stock firmware on the card (write your backup back first), then once from the ROM loader (next section).
-
-**The restart without a replug** (MS2131 with an open-ms2130 that has status protocol 19 or later, and an image built with the feature):
-
-9. Connect. The card panel should show a build ID and the "Restart" button. Open "Details": there should be a line "Firmware status protocol 19, build ...". If the panel has no build ID, the status pages did not come through the browser: report that.
-10. Press **"Restart"**. The picture drops out for about two seconds. Note which of these the page says: "The card restarted." (the browser kept the permission and the page reconnected by itself: the hoped-for case), or "The card should have restarted. Press Connect to check." after about 10 s (the browser wanted the chooser again). Both are correct behaviour; which one happens on this browser is the open question. Check in the console that there are no errors either way.
-11. Choose the image; step 3 should say "The card can restart by itself" and the box in step 4 should be ticked. **Write.** After "Comparing" the progress should say "Restarting the card", and step 5 should then say "The card restarted and is running the new firmware" with the build ID (or the "should have restarted" text, as in 10). Check with `open-ms2130-ctl` that the card really runs the new build.
-12. Choose an image from before the feature (v0.1.x): the box should be off with the reason, and the write should end with the replug text. The same on a card with the stock firmware.
-
-**What to look at in the new layout:**
-
-- Is it clear at each moment which step is the current one, and why the later ones are locked?
-- After connecting: does the card panel say the right board and firmware, in words you would use?
-- Does the backup's download start, and does step 2 name the file?
-- Steps 2 and 3 fold to one line once everything is ready for the write ("Show" opens them). Does that help or get in the way?
-- During the write: do the texts keep up (erasing, writing page n of m, reading back), is the red "don't unplug" bar visible, and does it go away as soon as the write is over?
-- Is the result in step 5 (or the failure in step 4) scrolled into view, and can it be misread?
-- Narrow window (about 420 px), light and dark, and the whole flow with the keyboard only.
-
-### Status and settings on a card
-
-Parts of this passed on an MS2131 with Chrome on Linux: the status lines of point 1 (with a signal, without one, and with a 2560x1440 input), and latency, first copy and "Save as default" of point 3. The rest is open. With an MS2131 and an MS2130 that run open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
-
-1. Connect and open "Card status" and its "More". Every line should say what `open-ms2130-ctl status` says: input, output, USB link, latency, clocks, build. Change the source's mode, start and stop a capture, pull the HDMI cable, and press "Refresh" each time.
-2. Tick "Every 2 seconds" with a capture running in OBS. The lines should follow, the capture should not stutter visibly, and a backup started meanwhile should come out byte for byte as before (compare it with the native tool's).
-3. Each setting: change it here, check with `open-ms2130-ctl latency` (`pillarbox`, `first-copy`, `hdr`, `jack-level`) that the card has it, and that the picture or the sound really changed. Save it, replug, connect: the control and "Saved as default" should both show it. Change it with the tool, press "Refresh": the page should follow.
-4. Extreme, on a spare card: the question, then "Extreme" in both places and the line about the memory test. Save, press "Restart": the clocks line should then show what `status` shows. Set it back to Low and save.
-5. MS2131: HDR with an HDR monitor on HDMI OUT; the jack level by ear, from +6 dB down to muted. A card without the jack codec should show that row off with its reason.
-6. MS2130: no HDR and no jack row. Firmware with status protocol 18 or 19: "Extreme" cannot be chosen and the row says why.
-
-### If a write is interrupted
-
-The header page is written last, so a card whose write was interrupted has no header and can't start half a firmware. It isn't bricked: it comes up in recovery mode, where the chip's built-in ROM loader takes firmware again.
-
-- **Still plugged in:** press "Write again". The firmware that was running still runs from memory and takes the file.
-- **Unplugged, or replugged:** the card is now in recovery mode (`534d:2130`). Press Connect; it's a new device for the browser, listed as "USB Video" with Vendor: 0x534D. Choose the board in step 1, tick the box in step 2 (there's no working firmware to back up), choose the file and write. Then unplug the card and plug it back in.
-- **MS2131 that was on stock firmware:** the stock firmware erases the serial number along with everything else, so after an interrupted write the card has none. Write your full 64 KiB backup in recovery mode to get it back: a card without a serial number takes the one in the file.
-- **If the page can't do it:** `open-ms2130-flash -b ms2131 IMAGE` (or `-b ms2130`) on Linux or macOS, or `open-ms2130-flash.exe` on Windows, does the same through the ROM loader. A CH341A with a SOIC8 clip is the last resort.
-
-To try this on purpose with a spare card: start a write, pull the cable about halfway, plug it back in and follow the second point.
 
 ## Licence
 
