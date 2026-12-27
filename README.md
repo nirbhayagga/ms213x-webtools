@@ -16,7 +16,7 @@ The page has five steps. The current one is highlighted, later ones are locked a
 
 1. **Connect**: shows which board the card is and what's on it: open-ms2130 (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download.
-3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or the latest main build (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
+3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
 5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
@@ -88,7 +88,7 @@ Checks before anything is erased, the same as the native tool:
   | stock firmware | 37 s | 55 s |
 
 - **MS2130 and MS2131 only.** An MS2130S (`345f:2132`, ROM loader `345f:0001`) is recognised and refused with a message; use the native tool for it.
-- **"Latest release" and "Latest main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
+- **"Latest release" and "Tested main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
 - **The restart without a replug needs open-ms2130 from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.
 - **Status and settings while a capture runs** is what they are for, so OBS may stay open for those. But a second program that talks to the card's HID interface at the same moment (llmon, `open-ms2130-ctl`) can take the page's answer or get the page's: a line may then be wrong until the next refresh, and a setting may be reported as not taken. The page cannot see or prevent that.
@@ -129,7 +129,9 @@ A browser cannot read the release files from GitHub directly, and main builds ne
 }
 ```
 
-Either section may be missing. `path` is relative to `firmware/`.
+Either section may be missing. `path` is relative to `firmware/`. `"pinned": true` in `main` marks a build chosen by hand (below).
+
+**The tested main build.** Releases of open-ms2130 can be weeks apart, and some things the page does need firmware newer than the last one: the restart without a replug needs firmware from after v0.3.0. So next to the latest release the page offers one build of open-ms2130's main branch that I have run on my own MS2131 and MS2130 cards. It is the unchanged output of open-ms2130's CI for that commit, kept in `pinned/` with its checksums, and the page names the commit and its date. It is not an official release and not the newest main: I update it by hand, with `scripts/pin-main.mjs`, after a newer build has run on the cards. Once a release is as new as the pinned build, the page stops offering it.
 
 **What the page does.** On load it reads the index. Without one, or with one it cannot use, both choices stay off and say "not available here". With one, each choice shows its version. When you pick one, the page downloads the image for the connected board (for a card in recovery mode: the board you chose), and checks it:
 
@@ -143,7 +145,7 @@ The check against the index only catches a damaged download, since both come fro
 
 Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated card: both choices show their version, the downloads and checksums pass the page's Content-Security-Policy, a wrong checksum in the index blocks the image, and with GitHub out of reach the release is still used and "File check" says so. Not tried yet: the published page, and a real answer from GitHub.
 
-**The script.** `node scripts/fetch-firmware.mjs` (Node 20 or later, no packages) downloads the two board images of the latest release, checks them against GitHub's checksums, the release's `SHA256SUMS` and the page's image checks, and writes `firmware/`. With `GITHUB_TOKEN` set it also takes the `open-ms2130-firmware` artifact of the newest successful CI run on `main` (this needs `unzip`). If the main build cannot be had, it is left out; if the release fails a check, the script stops and `firmware/` stays as it was. The new folder is made next to the old one and swapped in, so a run that breaks off leaves the old one whole.
+**The script.** `node scripts/fetch-firmware.mjs` (Node 20 or later, no packages) downloads the two board images of the latest release, checks them against GitHub's checksums, the release's `SHA256SUMS` and the page's image checks, and writes `firmware/`. With `GITHUB_TOKEN` set it also takes the `open-ms2130-firmware` artifact of the newest successful CI run on `main` (this needs `unzip`). Without a token, as on the published site, it takes the build in `pinned/` instead, unless the release is as new. If no main build can be had, it is left out; if the release fails a check, the script stops and `firmware/` stays as it was. The new folder is made next to the old one and swapped in, so a run that breaks off leaves the old one whole.
 
 **Publishing.** Cloudflare Pages builds the site itself from this repository (its Git integration), so no Cloudflare token is stored anywhere. Project settings: build command `npm run build`, output directory `site`, production branch `main`, environment variable `NODE_VERSION` = `22`. The command runs the tests, then the script above, then `scripts/collect-site.mjs`, which copies the files of the site (its list is in that script) into `site/`; a failing test publishes nothing. `_headers` there sets the security and cache headers, and `404.html` is what unknown addresses get. A push to main publishes. A new firmware release needs no push: once a day `.github/workflows/release-check.yml` compares the newest release with the one the site offers and, if they differ, asks Pages for a build through a deploy hook, an address kept in the repository secret `CLOUDFLARE_DEPLOY_HOOK` that can only start a build of this site. "Retry deployment" in the Pages dashboard does the same by hand. For "Latest main build", add `GITHUB_TOKEN` (a read-only token for public repositories) to the project's environment variables. `.github/workflows/ci.yml` only runs the tests.
 
@@ -274,6 +276,8 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 | `src/links.js` | every outside address the page links to or asks, and `project`, the link to this page's own repository |
 | `src/hosted.js` | "Latest release" and "Latest main build": the index, the download, the checksums |
 | `scripts/fetch-firmware.mjs` | fills `firmware/` for publishing (not used by the page) |
+| `scripts/pin-main.mjs` | checks a CI build of main and puts it into `pinned/` (run by hand) |
+| `pinned/` | the tested main build: two images and `pinned.json` |
 | `scripts/check-release.mjs` | asks whether the site offers the newest release, and for a new build if not |
 | `scripts/collect-site.mjs` | copies the files of the site into `site/`; the one list of what is published |
 | `scripts/make-images.py` | redraws `og.png` and `favicon.ico` (needs Pillow; not part of the build) |
