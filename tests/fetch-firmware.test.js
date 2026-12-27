@@ -13,6 +13,7 @@ import { sha256, parseSha256Sums, pickReleaseAssets, sumFor, checkImage, pickRun
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildPinned, pinArgs } from '../scripts/pin-main.mjs';
 
 const I30 = Buffer.from(makeImage(0x2130, { seed: 21 }));
 const I31 = Buffer.from(makeImage(0x2131, { seed: 22 }));
@@ -174,4 +175,33 @@ test('the folder is replaced as a whole, or not at all', () => {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+const COMMIT = '4405db5a97467f3ca9090d20b35f5b25a423e404';
+const ciFiles = () => ({ 'open_ms2130.bin': I30, 'open_ms2131.bin': I31,
+  SHA256SUMS: Buffer.from(`${sha256(I30)}  open_ms2130.bin\n${sha256(I31)}  open_ms2131.bin\n`) });
+
+test('pin-main checks a CI build before it pins it', () => {
+  const { index, writes } = buildPinned({ commit: COMMIT, date: '2026-12-27T02:02:28Z', files: ciFiles() });
+  assert.deepEqual(index, { commit: COMMIT, date: '2026-12-27T02:02:28Z', files: {
+    ms2130: { name: 'open_ms2130.bin', size: I30.length, sha256: sha256(I30) },
+    ms2131: { name: 'open_ms2131.bin', size: I31.length, sha256: sha256(I31) } } });
+  assert.deepEqual(writes.map((w) => w.name), ['open_ms2130.bin', 'open_ms2131.bin']);
+
+  const without = (name) => { const f = ciFiles(); delete f[name]; return f; };
+  assert.throws(() => buildPinned({ commit: COMMIT, date: 'x', files: without('SHA256SUMS') }), /SHA256SUMS is missing/);
+  assert.throws(() => buildPinned({ commit: COMMIT, date: 'x', files: without('open_ms2131.bin') }), /open_ms2131\.bin is missing/);
+  // the two images swapped: the checksum catches it, and so would the board check
+  const swapped = { ...ciFiles(), 'open_ms2130.bin': I31, 'open_ms2131.bin': I30 };
+  assert.throws(() => buildPinned({ commit: COMMIT, date: 'x', files: swapped }), /does not match SHA256SUMS/);
+  const wrongBoard = { 'open_ms2130.bin': I31, 'open_ms2131.bin': I31,
+    SHA256SUMS: Buffer.from(`${sha256(I31)}  open_ms2130.bin\n${sha256(I31)}  open_ms2131.bin\n`) };
+  assert.throws(() => buildPinned({ commit: COMMIT, date: 'x', files: wrongBoard }), /the image is for ms2131, not for the ms2130/);
+
+  const ok = ['--from', '/ci', '--commit', COMMIT, '--date', '2026-12-27T02:02:28Z'];
+  assert.deepEqual(pinArgs(ok, '/page'), { from: '/ci', commit: COMMIT, date: '2026-12-27T02:02:28Z', out: '/page/pinned' });
+  assert.throws(() => pinArgs(ok.slice(0, 4), '/page'), /^Error: usage:/);
+  assert.throws(() => pinArgs([...ok, '--force', 'x'], '/page'), /^Error: usage:/);
+  assert.throws(() => pinArgs(['--from', '/ci', '--commit', '4405db5', '--date', '2026-12-27T02:02:28Z'], '/page'), /full 40 hex digits/);
+  assert.throws(() => pinArgs(['--from', '/ci', '--commit', COMMIT, '--date', '27 Dec'], '/page'), /--date wants/);
 });

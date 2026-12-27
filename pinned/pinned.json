@@ -1,0 +1,16 @@
+{
+  "commit": "4405db5a97467f3ca9090d20b35f5b25a423e404",
+  "date": "2026-12-27T02:02:28Z",
+  "files": {
+    "ms2130": {
+      "name": "open_ms2130.bin",
+      "size": 63263,
+      "sha256": "f35e3881425781dbcf70f7563d5237ef395e7e7a6f1239b334728a1269da4cb8"
+    },
+    "ms2131": {
+      "name": "open_ms2131.bin",
+      "size": 63263,
+      "sha256": "e023173260ea49092bedfc1c09cd5474108f92450c07e7845635ebcbf64ddd84"
+    }
+  }
+}
