@@ -278,6 +278,31 @@ test('page: without an index both choices stay off and a file from the disk work
   }
 });
 
+test('page: a pinned main build is called tested, not latest', async () => {
+  const index = makeIndex();
+  index.main.pinned = true;
+  assert.equal(parseIndex(index).main.pinned, true);
+  assert.equal(parseIndex(makeIndex()).main.pinned, false);
+  for (const not of ['true', 1, {}]) {
+    const other = makeIndex();
+    other.main.pinned = not;
+    assert.equal(parseIndex(other).main.pinned, false);
+  }
+  const card = new SimCard({ pid: 0x2131, kind: 'open' }).load(makeImage(0x2131, { seed: 7 }));
+  const { $, pick } = await openPage(site({ [INDEX_URL]: index }), card);
+  try {
+    assert.equal($('title-main').textContent, 'Tested main build');
+    assert.match($('hint-main').textContent, /tried on real cards .* Not an official release\./);
+    assert.equal($('tag-main').textContent, '9046e9e, 2026-12-25');
+    assert.match($('log').textContent, /This page offers release v0\.3\.0 and tested main build 9046e9e, 2026-12-25\./);
+    await $('connect').click();
+    await pick('main');
+    assert.match($('image-status').textContent, /^Tested main build 9046e9e, 2026-12-25: open_ms2131-9046e9e\.bin, /);
+  } finally {
+    closePage();
+  }
+});
+
 test('page: the latest release is downloaded for the connected board, checked and written', async () => {
   const card = new SimCard({ pid: 0x2131, kind: 'open' }).load(makeImage(0x2131, { seed: 7 }));
   const { $, asked, pick, tick, shownOutcome } = await openPage(site(), card);
@@ -289,6 +314,8 @@ test('page: the latest release is downloaded for the connected board, checked an
     assert.equal($('tag-main').textContent, '9046e9e, 2026-12-25');
     assert.match($('log').textContent, /This page offers release v0\.3\.0 and main build 9046e9e, 2026-12-25\./);
     assert.deepEqual(asked, [INDEX_URL], 'nothing is downloaded before it is chosen');
+    assert.equal($('title-main').textContent, 'Latest main build');
+    assert.equal($('hint-main').textContent, 'Newest fixes, less tested.');
 
     await $('connect').click();
     await pick('release');

@@ -184,7 +184,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <label id="label-release" class="source is-off"><input type="radio" name="source" id="src-release" disabled>
           <span><strong>Latest release</strong> <span id="tag-release" class="tag">not available here</span><br><span class="hint">The newest released version.</span></span></label>
         <label id="label-main" class="source is-off"><input type="radio" name="source" id="src-main" disabled>
-          <span><strong>Latest main build</strong> <span id="tag-main" class="tag">not available here</span><br><span class="hint">Newest fixes, less tested.</span></span></label>
+          <span><strong id="title-main">Latest main build</strong> <span id="tag-main" class="tag">not available here</span><br><span id="hint-main" class="hint">Newest fixes, less tested.</span></span></label>
       </fieldset>
       <p id="file-row" class="file-row"><label for="image">Firmware file</label>
         <input id="image" type="file" accept=".bin,application/octet-stream"></p>

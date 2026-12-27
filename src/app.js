@@ -146,7 +146,7 @@ function paint() {
     forced: forcedBoard()?.name ?? null,
     backup: { made: state.backupMade, ticked: $('have-backup').checked, ...state.backupFile, error: state.backupError },
     source: state.source,
-    hosted: { pending: !state.hosted, release: state.hosted?.release?.label ?? null, main: state.hosted?.main?.label ?? null },
+    hosted: { pending: !state.hosted, release: state.hosted?.release?.label ?? null, main: state.hosted?.main?.label ?? null, mainPinned: !!state.hosted?.main?.pinned },
     image: state.image,
     imageError: state.imageError,
     imageNote: state.imageNote,
@@ -509,7 +509,7 @@ async function syncHosted() {
   const mine = ++loads;
   state.image = state.imageError = state.verifyResult = null;
   staleOutcome();
-  const title = channel === 'release' ? 'Latest release' : 'Latest main build';
+  const title = channel === 'release' ? 'Latest release' : state.hosted?.main?.pinned ? 'Tested main build' : 'Latest main build';
   if (!board) {
     state.imageNote = 'Choose the board first (step 1).';
     return paint();
@@ -791,7 +791,7 @@ function start() {
   loadIndex().then((index) => {
     state.hosted = index;
     if (index.why) log(`No firmware to download from this page: ${index.why}.`);
-    else log(`This page offers ${[index.release && `release ${index.release.label}`, index.main && `main build ${index.main.label}`].filter(Boolean).join(' and ')}.`);
+    else log(`This page offers ${[index.release && `release ${index.release.label}`, index.main && `${index.main.pinned ? 'tested ' : ''}main build ${index.main.label}`].filter(Boolean).join(' and ')}.`);
     paint();
   });
 }
