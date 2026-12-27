@@ -132,7 +132,7 @@ Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated
 
 **The script.** `node scripts/fetch-firmware.mjs` (Node 20 or later, no packages) downloads the two board images of the latest release, checks them against GitHub's checksums, the release's `SHA256SUMS` and the page's image checks, and writes `firmware/`. With `GITHUB_TOKEN` set it also takes the `open-ms2130-firmware` artifact of the newest successful CI run on `main` (this needs `unzip`). If the main build cannot be had, it is left out; if the release fails a check, the script stops and `firmware/` stays as it was. The new folder is made next to the old one and swapped in, so a run that breaks off leaves the old one whole.
 
-**Publishing.** Cloudflare Pages builds the site itself from this repository (its Git integration), so no Cloudflare token is stored anywhere. Project settings: build command `npm run build`, output directory `site`, production branch `main`, environment variable `NODE_VERSION` = `22`. The command runs the tests, then the script above, then `scripts/collect-site.mjs`, which copies the files of the site (its list is in that script) into `site/`; a failing test publishes nothing. `_headers` there sets the security and cache headers, and `404.html` is what unknown addresses get. A push to main publishes. For a new firmware release without a push, use "Retry deployment" in the Pages dashboard or a deploy hook. For "Latest main build", add `GITHUB_TOKEN` (a read-only token for public repositories) to the project's environment variables. `.github/workflows/ci.yml` only runs the tests.
+**Publishing.** Cloudflare Pages builds the site itself from this repository (its Git integration), so no Cloudflare token is stored anywhere. Project settings: build command `npm run build`, output directory `site`, production branch `main`, environment variable `NODE_VERSION` = `22`. The command runs the tests, then the script above, then `scripts/collect-site.mjs`, which copies the files of the site (its list is in that script) into `site/`; a failing test publishes nothing. `_headers` there sets the security and cache headers, and `404.html` is what unknown addresses get. A push to main publishes. A new firmware release needs no push: once a day `.github/workflows/release-check.yml` compares the newest release with the one the site offers and, if they differ, asks Pages for a build through a deploy hook, an address kept in the repository secret `CLOUDFLARE_DEPLOY_HOOK` that can only start a build of this site. "Retry deployment" in the Pages dashboard does the same by hand. For "Latest main build", add `GITHUB_TOKEN` (a read-only token for public repositories) to the project's environment variables. `.github/workflows/ci.yml` only runs the tests.
 
 ## The demo states
 
@@ -238,10 +238,12 @@ For the restart, the simulated open-ms2130 card answers status pages (protocol 1
 | `src/links.js` | every outside address the page links to or asks, and `project`, the link to this page's own repository |
 | `src/hosted.js` | "Latest release" and "Latest main build": the index, the download, the checksums |
 | `scripts/fetch-firmware.mjs` | fills `firmware/` for publishing (not used by the page) |
+| `scripts/check-release.mjs` | asks whether the site offers the newest release, and for a new build if not |
 | `scripts/collect-site.mjs` | copies the files of the site into `site/`; the one list of what is published |
 | `scripts/make-images.py` | redraws `og.png` and `favicon.ico` (needs Pillow; not part of the build) |
 | `_headers`, `404.html`, `robots.txt` | Cloudflare Pages: security and cache headers, the page for unknown addresses, crawlers |
 | `.github/workflows/ci.yml` | runs the tests on pushes and pull requests |
+| `.github/workflows/release-check.yml` | runs `scripts/check-release.mjs` once a day |
 | `src/reload.js` | the restart without a replug: status pages, the checks, the command, its answers |
 | `src/status.js` | status and settings: the status pages, the settings op, and the words for their values |
 | `src/reconnect.js` | finding the card again after it restarted, through `getDevices()` and `connect` events |
