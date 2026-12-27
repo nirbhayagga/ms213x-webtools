@@ -3,7 +3,7 @@
 // Starting the image in the flash without a replug ("reload"), ported from start_image() of
 // tools/open_ms2130_flash.c and reload_cmd() of tools/open_ms2130_ctl.c of open-ms2130.
 //
-// An MS2131 that runs open-ms2130 with status protocol >= 19 can restart through the chip's own
+// An MS2130 or MS2131 that runs open-ms2130 with status protocol >= 19 can restart through the chip's own
 // flash loader: HID op A4 go 'L' 'D' -> [A4, go, result]. go = 0 only checks, go = 1 with
 // result 0 starts it. The firmware leaves once the host has read that answer, the card is off
 // USB for about a second and comes back with the image from the flash (or as the ROM loader
@@ -16,7 +16,7 @@
 import { HEADER_LEN, TIMEOUT } from './protocol.js';
 import { imageLen } from './image.js';
 
-const MS2131 = 0x2131;
+const CAN_RESTART = [0x2130, 0x2131]; // not the MS2130S
 
 export const OP_STATUS = 0xa1;
 export const OP_RELOAD = 0xa4;
@@ -77,7 +77,7 @@ export async function readStatus(transport) {
 
 /** Why a card or an image cannot do the restart, in a sentence each */
 export const WHY_NOT = Object.freeze({
-  board: 'Only MS2131 cards can restart by themselves.',
+  board: 'Only an MS2130 or MS2131 written as what it is can restart by itself.',
   firmware: 'Only a card that runs open-ms2130 can restart by itself.',
   image: 'This firmware file is from before the restart feature, or does not have it.',
   proto: 'The firmware on the card is from before the restart feature.',
@@ -89,7 +89,7 @@ export const WHY_NOT = Object.freeze({
 
 /** What the result codes of the op mean (RELOAD_ERR_* in src/usb_hid.c), in a sentence each */
 export const REFUSALS = Object.freeze({
-  1: 'The firmware on the card cannot restart the card by itself (only MS2131 builds can).',
+  1: 'The firmware on the card cannot restart the card by itself.',
   2: 'The card did not accept the restart command.',
   3: 'The card holds no firmware, so there is nothing to start.',
   4: 'The firmware in the card cannot be started this way: it is from before the restart feature.',
@@ -101,13 +101,14 @@ export function refusalText(code) {
 }
 
 /**
- * The checks that need no report: is this an MS2131 that runs open-ms2130?
+ * The checks that need no report: is this an MS2130 or MS2131 that runs open-ms2130, and was
+ * it written as the board it is?
  * card = { board, firmware } as identify() of src/webhid.js gives it, target = the board that was
  * written (the card's own, or the one the user chose). Returns null when it may, else a key of
  * WHY_NOT.
  */
 export function cardBlocker(card, target = card?.board) {
-  if (!card?.board || card.board.pid !== MS2131 || !target || target.pid !== MS2131) return 'board';
+  if (!card?.board || !CAN_RESTART.includes(card.board.pid) || target?.pid !== card.board.pid) return 'board';
   if (card.firmware !== 'open-ms2130') return 'firmware';
   return null;
 }
@@ -152,7 +153,7 @@ async function attempt(transport, card, target, img, checkFirst) {
 /**
  * After a verified write: ask the running firmware to restart through the ROM's flash loader,
  * which loads the new image as a replug does. It is the OLD firmware that does this, so it must
- * be open-ms2130 on an MS2131 and have the op, and the NEW image must have the catch.
+ * be open-ms2130 on an MS2130 or MS2131 and have the op, and the NEW image must have the catch.
  *
  * card   = { board, firmware } of the connected card
  * img    = { d, len, s } of the image that was just written and verified

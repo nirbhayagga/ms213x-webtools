@@ -62,7 +62,7 @@ test('the status of the running firmware: protocol, restart bit, build', async (
   assert.equal((await read({ pid: 0x2131, proto: 18 })).canReload, false);
   assert.equal((await read({ pid: 0x2131, proto: 18, reload: true })).canReload, false);
   assert.equal((await read({ pid: 0x2131, reload: false })).canReload, false);
-  assert.equal((await read({ pid: 0x2130 })).canReload, false);
+  assert.equal((await read({ pid: 0x2130 })).canReload, true);
   // the stock firmware and the ROM loader have no status pages
   assert.equal(await read({ pid: 0x2131, kind: 'stock' }), null);
   assert.equal(await read({ rom: true }), null);
@@ -87,10 +87,21 @@ test('after a verified write the card is asked to restart, and leaves once the a
   await assert.rejects(c.transport.get());
 });
 
+test('an MS2130 restarts the same way', async () => {
+  const image = makeImage(0x2130, { withCatch: true, seed: 6 });
+  const card = cardWith(makeImage(0x2130, { seed: 98 }), { pid: 0x2130 });
+  const c = await connect(card);
+  assert.equal((await flash(c.transport, c.info, image, { ...fastClock() })).ok, true);
+  assert.deepEqual(await startImage(c.transport, c.info, loadImage(image)), { started: true });
+  assert.deepEqual(card.reloadOps, [1]);
+  assert.equal(card.restarts, 1);
+});
+
 test('the op is never sent when a condition fails', async () => {
   const stockImage = makeImage(0x2131, { seed: 3 });
   const cases = [
-    ['an MS2130', { pid: 0x2130, reload: true }, NEW_IMG, null, 'board'],
+    ['an MS2130 written as an MS2131', { pid: 0x2130 }, NEW_IMG, MS2131, 'board'],
+    ['an MS2130S', { pid: 0x2132, reload: true }, NEW_IMG, null, 'board'],
     ['the stock firmware', { kind: 'stock' }, NEW_IMG, null, 'firmware'],
     ['a ROM loader, board chosen', { rom: true }, NEW_IMG, MS2131, 'board'],
     ['an MS2131 written as an MS2130', {}, NEW_IMG, MS2130, 'board'],
@@ -206,7 +217,7 @@ test('the restart button: check first, then go', async () => {
     assert.equal(refused.restarts, 0);
   }
   // cards that cannot: nothing is sent
-  for (const opts of [{ pid: 0x2130 }, { kind: 'stock' }, { proto: 18 }, { reload: false }, { rom: true }]) {
+  for (const opts of [{ pid: 0x2132 }, { kind: 'stock' }, { proto: 18 }, { reload: false }, { rom: true }]) {
     const no = cardWith(NEW, opts);
     c = await connect(no);
     assert.equal((await restartCard(c.transport, c.info)).started, false);

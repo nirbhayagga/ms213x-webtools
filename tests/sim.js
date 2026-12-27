@@ -26,7 +26,7 @@ function domError(name, message) {
  * open-ms2130 also answers status pages (A1) and, from status protocol 19 on an MS2131, the
  * restart through the ROM's flash loader (A4 go 'L' 'D', hid_handle_reload in src/usb_hid.c):
  *   proto         the status protocol version it reports (page 4 d0)
- *   reload        page 4 d4 bit 2, "this build can restart"; default: only on an MS2131
+ *   reload        page 4 d4 bit 2, "this build can restart"; default: on an MS2130 and an MS2131
  *   ff10          the register the firmware looks at; anything but 2 gives result 5
  *   reloadResult  null = decide as the firmware does, else answer with this result code
  *   returns       what a restart ends in: 'firmware' (as replug()), 'rom' (the loader did not
@@ -34,7 +34,7 @@ function domError(name, message) {
  * A card on a SimHid leaves and comes back there; without one it just stops answering.
  */
 export class SimCard {
-  constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2131, ff10 = 2,
+  constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2130 || pid === 0x2131, ff10 = 2,
     reloadResult = null, returns = 'firmware' } = {}) {
     this.boardPid = pid;
     this.kind = kind;
@@ -113,7 +113,7 @@ export class SimCard {
   #reloadCheck(d) {
     if (this.reloadResult !== null) return this.reloadResult;
     if (d[1] > 1 || d[2] !== 0x4c || d[3] !== 0x44) return 2;
-    if (this.boardPid !== 0x2131 || !this.reload) return 1;
+    if (!this.reload) return 1;
     if (this.ff10 !== 2) return 5;
     if (this.flash[0] !== 0x3c || this.flash[1] !== 0xc3) return 3;
     if (((this.flash[2] << 8) | this.flash[3]) < CATCH_ADDR + CATCH_CODE.length) return 4;
