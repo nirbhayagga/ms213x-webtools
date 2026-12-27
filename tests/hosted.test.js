@@ -292,7 +292,7 @@ test('page: a pinned main build is called tested, not latest', async () => {
   const { $, pick } = await openPage(site({ [INDEX_URL]: index }), card);
   try {
     assert.equal($('title-main').textContent, 'Tested main build');
-    assert.match($('hint-main').textContent, /tried on real cards .* Not an official release\./);
+    assert.match($('hint-main').textContent, /tried on real MS2130 and MS2131 cards .* Not an official release\./);
     assert.equal($('tag-main').textContent, '9046e9e, 2026-12-25');
     assert.match($('log').textContent, /This page offers release v0\.3\.0 and tested main build 9046e9e, 2026-12-25\./);
     await $('connect').click();

@@ -256,7 +256,7 @@ export function render(v) {
   // A pinned build was chosen by hand after it ran on real cards; it is not the newest one
   const pinned = !!v.hosted?.mainPinned;
   text('title-main', pinned ? 'Tested main build' : 'Latest main build');
-  text('hint-main', pinned ? "Newer than the release, and tried on real cards by this page's author. Not an official release." : 'Newest fixes, less tested.');
+  text('hint-main', pinned ? "Newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not an official release." : 'Newest fixes, less tested.');
   $('src-file').disabled = !!busy;
   $('src-file').checked = source === 'file';
   show('file-row', source === 'file');
