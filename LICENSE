@@ -1,13 +1,13 @@
 MIT License
 
-Copyright (c) 2026 the ms213x-webtools contributors
+Copyright (c) 2026 Nirbhay Aggarwal
 
 The protocol logic (the HID flash protocol, the image and board checks, the
 order of the flash sequence and the simulated cards of the tests) is a port of
 tools/open_ms2130_flash.c and tests/flash_tool_test.c of the open-ms2130
 project, which is MIT licensed:
 
-Copyright (c) 2026 columna1 and the open-ms2130 contributors
+Copyright (c) 2026 columna1
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
