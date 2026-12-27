@@ -32,10 +32,36 @@ function domError(name, message) {
  *   returns       what a restart ends in: 'firmware' (as replug()), 'rom' (the loader did not
  *                 accept the image), 'never' (off USB for good), 'stays' (it does not leave)
  * A card on a SimHid leaves and comes back there; without one it just stops answering.
+ *
+ * open-ms2130 also answers the status pages of the status panel and the settings op (A2 key set
+ * val -> [A2, key, value, known, result], hid_handle_config in src/usb_hid.c), as far as its
+ * status protocol and its board have them. Stock firmware and the ROM loader answer none of it.
+ *   signal      what is on HDMI IN: null = nothing, else { w, h, hz, colour, rgbFull, bits,
+ *               noFrames, state, rawW, rawH }
+ *   stream      what the host committed: { format, frame, fps, on, screen, sent, timing }
+ *               (screen = 'nosignal' or 'range' while a stream shows that instead of the input;
+ *               sent = the rate the output really runs at when that is not fps; timing: false =
+ *               status page 8 says nothing)
+ *   superSpeed  the USB link
+ *   cfg         the live settings by key; saved: the saved ones (a key that is missing = 0xFF)
+ *   store       status page 12 d0: 0 = the flash is too small to save, 1 = empty, 2 = loaded
+ *   codec       an MS2131 with the jack codec (key 0x08 is known)
+ *   saveResult  the result byte of the next saves (0 = they work)
+ *   sdramClock, usbClock, sdramTest  status page 9 d3 (clock value, test flags 0x40 / 0x80) and
+ *               d4. Left out, they are what the firmware would run at (video_want_fast in
+ *               src/video_want.c): 210 and 250 MHz, and from protocol 21 on 273 MHz (value 4)
+ *               while a 2560x1440 YUY2 stream of more than 40 fps runs on USB 3 from an input of
+ *               about 41 to 61 Hz, with the USB bus at 309 MHz (value 2) for inputs above 52 Hz
+ *   stuck       live keys that answer but keep their value, like a setting the card turns down
+ * configOps lists every A2 report that arrived as [key, set, val], pagesRead every status page that
+ * was asked for, and unanswered counts the reports that arrived while the answer of the one before
+ * was still unread.
  */
 export class SimCard {
   constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2130 || pid === 0x2131, ff10 = 2,
-    reloadResult = null, returns = 'firmware' } = {}) {
+    reloadResult = null, returns = 'firmware', signal = { w: 1920, h: 1080, hz: 60, colour: 0, rgbFull: true, bits: 8 },
+    stream = {}, superSpeed = true, cfg = {}, saved = {}, store = 2, codec = pid === 0x2131, saveResult = 0,
+    sdramClock = null, usbClock = null, sdramTest = 0, stuck = [] } = {}) {
     this.boardPid = pid;
     this.kind = kind;
     this.rom = rom;
@@ -45,6 +71,22 @@ export class SimCard {
     this.reloadResult = reloadResult;
     this.returns = returns;
     this.build = { id: 0x6bff1cea, count: 412 };
+    this.signal = signal;
+    this.stream = { format: 1, frame: 1, fps: 60, on: false, screen: null, ...stream };
+    this.superSpeed = superSpeed;
+    this.cfg = { 0x01: 0, 0x02: 1, 0x06: 1, 0x07: 0, 0x08: 0x7f, ...cfg };
+    this.saved = { ...saved };
+    this.store = store;
+    this.codec = codec;
+    this.saveResult = saveResult;
+    this.sdramClock = sdramClock;
+    this.usbClock = usbClock;
+    this.sdramTest = sdramTest;
+    this.stuck = stuck;
+    this.configOps = [];
+    this.pagesRead = new Set(); // every status page that was asked for
+    this.unanswered = 0;
+    this.awaited = false; // an answer is waiting to be read
     this.statusReads = 0;
     this.reloadOps = []; // the go byte of every A4 report that arrived, whatever came of it
     this.armed = false; // agreed to restart; leaves when the answer has been read
@@ -88,6 +130,7 @@ export class SimCard {
     this.rom = !(this.flash[0] === 0x3c && this.flash[1] === 0xc3);
     this.resp.fill(0);
     this.pagePos = 0;
+    this.awaited = false;
     return this;
   }
 
@@ -121,24 +164,113 @@ export class SimCard {
     return 0;
   }
 
-  /** The ops only open-ms2130 has: status pages and the restart */
+  /** Status pages 0, 1, 3, 8, 9, 12, 13, 15 and 16 (hid_status_page in src/usb_hid.c), d0..d5 into p */
+  #statusPage(page, p) {
+    const sig = this.signal;
+    const st = this.stream;
+    const le = (at, v, n) => { for (let i = 0; i < n; i++) p[at + i] = (v >>> (8 * i)) & 0xff; };
+    const state = sig ? sig.state ?? 1 : 0;
+    if (page === 0) {
+      p[0] = (sig ? 0x07 : 0) | (st.on ? 0x08 : 0) | (st.on && st.screen ? 0x10 : 0) | (this.superSpeed ? 0x20 : 0) |
+        (this.cfg[0x02] ? 0x80 : 0);
+      if (sig && state !== 3 && !sig.noFrames) { le(1, sig.w, 2); le(3, sig.h, 2); }
+      p[5] = sig ? sig.colour ?? 0 : 0;
+    } else if (page === 1) {
+      le(0, sig?.hz ? Math.round(24e6 / sig.hz) : 0, 4);
+    } else if (page === 3) {
+      p[0] = st.format;
+      p[1] = st.frame;
+      le(2, st.fps ? Math.round(1e7 / st.fps) : 0, 4);
+    } else if (page === 8 && this.proto >= 2 && st.timing !== false) {
+      // output fps = 480 MHz / (divider + 1) / (htot x vtot), live while a stream shows the input
+      p[0] = 3;
+      le(1, 2000, 2);
+      le(3, Math.round(60000 / (st.sent ?? st.fps ?? 60)), 2);
+      p[5] = st.on && !st.screen ? 1 : 0;
+    } else if (page === 9) {
+      const hz = sig?.hz ?? 0;
+      const is60 = this.proto >= 21 && st.on && st.frame === 15 && st.format === 1 && st.fps > 40 && this.superSpeed &&
+        hz > 40.7 && hz < 61;
+      if (this.proto >= 16) p[3] = (this.sdramClock ?? (is60 ? 4 : 1)) | this.sdramTest;
+      if (this.proto >= 20) p[4] = this.usbClock ?? (is60 && hz > 52 ? 2 : 0);
+    } else if (page === 12 && this.proto >= 5) {
+      p[0] = this.store;
+      p[3] = this.saved[0x01] ?? 0xff;
+      p[4] = this.saved[0x02] ?? 0xff;
+      p[5] = this.store ? 0x14 : 0x10;
+    } else if (page === 13 && this.proto >= 7) {
+      p[0] = 2;
+      p[2] = sig?.rgbFull ? 1 : 0;
+      if (this.proto >= 13) p[3] = sig?.bits ?? 8;
+    } else if (page === 15 && this.proto >= 11) {
+      p[0] = state;
+      p[1] = 0x01 | (st.on && st.screen === 'range' ? 0x02 : 0) | (sig?.noFrames ? 0x04 : 0);
+      le(2, sig?.w ?? 0, 2);
+    } else if (page === 16 && this.proto >= 11) {
+      le(0, sig?.rawW ?? sig?.w ?? 0, 2);
+      le(2, sig?.rawH ?? sig?.h ?? 0, 2);
+    }
+  }
+
+  /**
+   * The settings this simulation has: latency, pillarbox, first-copy (protocol >= 15) and, on an
+   * MS2131, HDR and the jack level (with a codec), each live and saved. Every other key answers
+   * "not known", which the real firmware does not for all of them: a test that sees one of those
+   * in configOps has found a report the page must not send.
+   */
+  #configOp(d) {
+    const [, key, set, val] = d;
+    this.configOps.push([key, set, val]);
+    this.resp.fill(0);
+    this.resp[0] = 0xa2;
+    this.resp[1] = key;
+    const live = key & 0x7f;
+    const ms2131 = this.boardPid === 0x2131;
+    const has = live === 0x01 || live === 0x02 || (live === 0x06 && this.proto >= 15) || (ms2131 && (live === 0x07 || live === 0x08));
+    if (!has || (key & 0x80 && this.proto < 5)) return;
+    this.resp[3] = 1;
+    if (key & 0x80) {
+      if (set) {
+        if (!this.store) this.resp[4] = 1;
+        else if (this.saveResult) this.resp[4] = this.saveResult;
+        else if (val === 0xff) delete this.saved[live];
+        else this.saved[live] = live === 0x08 || (live === 0x01 && val === 2) ? val : val ? 1 : 0;
+      }
+      this.resp[2] = this.saved[live] ?? 0xff;
+      return;
+    }
+    if (set && !this.stuck.includes(live)) {
+      if (live === 0x01) this.cfg[live] = val === 2 && this.proto >= 20 ? 2 : val ? 1 : 0;
+      else if (live === 0x08) this.cfg[live] = Math.min(val, 0x7f);
+      else this.cfg[live] = val ? 1 : 0;
+    }
+    this.resp[2] = this.cfg[live];
+    if (live === 0x08) this.resp[3] = this.codec ? 1 : 0;
+  }
+
+  /** The ops only open-ms2130 has: status pages, settings and the restart */
   #openOp(d) {
     if (d[0] === 0xa1) {
       this.statusReads++;
+      this.pagesRead.add(d[1]);
       this.resp.fill(0);
       this.resp[0] = 0xa1;
       this.resp[1] = d[1];
       if (d[1] === 4) {
         this.resp[2] = this.proto;
         this.resp[3] = 18;
+        this.resp[5] = (this.cfg[0x01] ? 0x01 : 0) | (this.proto >= 20 && this.cfg[0x01] === 2 ? 0x02 : 0);
         this.resp[6] = 0x02 | (this.reload ? 0x04 : 0);
       } else if (d[1] === 11) {
         for (let i = 0; i < 4; i++) this.resp[2 + i] = (this.build.id >>> (8 * i)) & 0xff;
         this.resp[6] = this.build.count & 0xff;
         this.resp[7] = this.build.count >> 8;
+      } else {
+        this.#statusPage(d[1], this.resp.subarray(2));
       }
       return;
     }
+    if (d[0] === 0xa2) return this.#configOp(d);
     if (this.proto < 19) return; // firmware from before the op leaves the last answer as it is
     const r = this.#reloadCheck(d);
     this.resp.fill(0);
@@ -164,9 +296,12 @@ export class SimCard {
     const id = this.reportId;
     if (wire.length !== 8 + id || (id && wire[0] !== 1)) throw domError('NotAllowedError', 'Failed to write the feature report.');
     const d = wire.subarray(id);
+    // A second report replaces an answer that was not read yet: two users of the card at once
+    if (this.awaited) this.unanswered++;
+    this.awaited = [0xa1, 0xa2, 0xa4, 0xb5, 0xc5].includes(d[0]) || (d[0] === 0xf7 && !d[1]);
     this.armed = false; // any other SET_REPORT before the answer is read calls a restart off
     if (d[0] === 0xa4) this.reloadOps.push(d[1]);
-    if (this.kind === 'open' && !this.rom && !this.s && (d[0] === 0xa1 || d[0] === 0xa4)) return this.#openOp(d);
+    if (this.kind === 'open' && !this.rom && !this.s && (d[0] === 0xa1 || d[0] === 0xa2 || d[0] === 0xa4)) return this.#openOp(d);
     if (d[0] === 0xfe) {
       this.#erase();
       if (this.busy) this.flash[0xffff] = 0; // first page blank, last page still busy
@@ -197,6 +332,7 @@ export class SimCard {
     if (this.kind === 'old' && !this.rom) return wire;
     wire[0] = id;
     wire.set(this.resp, id);
+    this.awaited = false;
     if (this.armed) this.#leave();
     return wire;
   }
