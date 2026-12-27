@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Puts the firmware the page offers into firmware/, next to the page, and writes
-// firmware/index.json (the format is described in src/hosted.js). Run by the deploy workflow;
+// firmware/index.json (the format is described in src/hosted.js). Run by `npm run build`;
 // Node 20 or later, no packages.
 //
 //   node scripts/fetch-firmware.mjs [--out DIR]

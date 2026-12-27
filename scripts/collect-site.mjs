@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 //
-// Copies what is published into site/: the folder the deploy workflow hands to Cloudflare Pages.
+// Copies what is published into site/: the folder Cloudflare Pages publishes.
 // SITE_FILES below is the whole list. A file that is not in it is not published, and
 // tests/site.test.js fails when a page refers to one that is missing from it.
 //
