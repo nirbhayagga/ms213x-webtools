@@ -1,0 +1,35 @@
+name: CI
+
+# Runs the tests: on every push, and on pull requests from forks. Publishes nothing and needs no
+# secrets: Cloudflare Pages builds and publishes the site itself from main (README, "Publishing").
+# A pull request from a branch of this repository is left out because the push to that branch
+# was already tested.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Test
+        run: node --test

@@ -6,6 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --test && node scripts/fetch-firmware.mjs && node scripts/collect-site.mjs"
   }
 }
