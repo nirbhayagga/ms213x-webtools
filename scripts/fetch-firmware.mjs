@@ -17,6 +17,10 @@
 // open_ms2130.bin, open_ms2131.bin and SHA256SUMS (the "Collect the firmware" step of
 // open-ms2130's .github/workflows/ci.yml). `unzip` is needed. If this part fails, the script
 // says why and goes on without a main build.
+//
+// Tested main build: without a main build from CI, the build in pinned/ (scripts/pin-main.mjs),
+// which is in the repository. It is left out once the latest release is as new as it. A pinned/
+// that does not match its own pinned.json ends the script with an error.
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -79,7 +83,8 @@ export function pickReleaseAssets(release) {
   }
   const sums = assets.find((a) => a?.name === 'SHA256SUMS');
   if (!sums) throw new Error(`release ${tag}: no SHA256SUMS`);
-  return { tag, sums: { url: urlOf(sums) }, files };
+  const published = typeof release.published_at === 'string' && !Number.isNaN(Date.parse(release.published_at)) ? release.published_at : null;
+  return { tag, published, sums: { url: urlOf(sums) }, files };
 }
 
 /** The sum SHA256SUMS has for a board's image: under the file's own name, else its only open_<board>*.bin line */
@@ -123,8 +128,40 @@ export function pickArtifact(artifacts) {
 }
 
 /**
+ * The pinned main build in `dir` (pinned/, written by scripts/pin-main.mjs): { commit, date, files }
+ * with files as buildIndex() wants them, or null when there is none. Every image has to match
+ * pinned.json and pass the page's image checks; anything else throws.
+ */
+export function readPinned(dir) {
+  const path = join(dir, 'pinned.json');
+  if (!existsSync(path)) return null;
+  const p = JSON.parse(readFileSync(path, 'utf8'));
+  if (typeof p?.commit !== 'string' || !/^[0-9a-f]{40}$/.test(p.commit)) throw new Error('pinned.json: no full commit');
+  if (typeof p.date !== 'string' || Number.isNaN(Date.parse(p.date))) throw new Error('pinned.json: no usable date');
+  const files = {};
+  for (const board of BOARDS) {
+    const f = p.files?.[board];
+    if (!f || f.name !== `open_${board}.bin` || !Number.isInteger(f.size)) throw new Error(`pinned.json: no entry for the ${board}`);
+    const bytes = readFileSync(join(dir, f.name));
+    checkImage(bytes, `pinned/${f.name}`, board, { size: f.size, sha256: { 'pinned.json': f.sha256 } });
+    files[board] = { name: f.name, bytes };
+  }
+  return { commit: p.commit, date: p.date, pinned: true, files };
+}
+
+/**
+ * Whether the pinned build is still worth offering: only while it is newer than the latest
+ * release. Without the release's date it is offered. Returns the build or null.
+ */
+export function pinnedIfNewer(pinned, release) {
+  if (!pinned) return null;
+  if (release?.published && Date.parse(release.published) >= Date.parse(pinned.date)) return null;
+  return pinned;
+}
+
+/**
  * firmware/index.json from what was fetched. release = { tag, files }, main = { commit, date,
- * files } or null; files = { ms2130: { name, bytes }, ms2131: { ... } }.
+ * files, pinned? } or null (pinned: a build chosen by hand, not the newest one); files = { ms2130: { name, bytes }, ms2131: { ... } }.
  * Returns { index, writes: [{ path, bytes }] } with paths relative to firmware/.
  */
 export function buildIndex({ release = null, main = null, now = new Date() }) {
@@ -146,6 +183,7 @@ export function buildIndex({ release = null, main = null, now = new Date() }) {
   if (main) {
     const short = main.commit.slice(0, 7);
     index.main = { commit: main.commit, date: main.date, files: section('main', main.files, (b) => `open_${b}-${short}.bin`) };
+    if (main.pinned) index.main.pinned = true;
   }
   return { index, writes };
 }
@@ -219,7 +257,7 @@ async function fetchRelease(token) {
     files[board] = { name: f.name, bytes };
     console.log(`release ${picked.tag}: ${f.name}, ${bytes.length} bytes, checked`);
   }
-  return { tag: picked.tag, files };
+  return { tag: picked.tag, published: picked.published, files };
 }
 
 async function fetchMain(token, work) {
@@ -268,9 +306,14 @@ export async function main(argv) {
         console.warn(`main build: left out: ${e.message || e}`);
       }
     }
+    if (!fromMain) {
+      const pinned = readPinned(join(root, 'pinned'));
+      fromMain = pinnedIfNewer(pinned, release);
+      if (pinned) console.log(fromMain ? `tested main build: pinned ${pinned.commit.slice(0, 7)}` : `tested main build: left out, release ${release.tag} is as new as the pinned ${pinned.commit.slice(0, 7)}`);
+    }
     const { index, writes } = buildIndex({ release, main: fromMain });
     writeOut(out, index, writes);
-    console.log(`wrote ${out}: release ${index.release.tag}${index.main ? `, main ${index.main.commit.slice(0, 7)}` : ''}`);
+    console.log(`wrote ${out}: release ${index.release.tag}${index.main ? `, main ${index.main.commit.slice(0, 7)}${index.main.pinned ? ' (pinned)' : ''}` : ''}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

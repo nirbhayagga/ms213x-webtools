@@ -23,6 +23,8 @@
 //                    "size": 61040, "sha256": "<64 hex digits>" },
 //        "ms2131": { ... } } },
 //     "main": { "commit": "<40 hex digits>", "date": "2026-12-25T05:12:00Z", "files": { ... } } }
+// "main" with "pinned": true is a build of main chosen by hand after it ran on real cards, not
+// the newest one; the page then calls it "Tested main build".
 // "path" is relative to firmware/. "name" is the file's name in the release.
 
 import { LINKS } from './links.js';
@@ -61,7 +63,7 @@ function parseFiles(files) {
 
 /**
  * What an index offers: { release, main }, each null when it is missing or not as described above.
- * release = { tag, label, files }, main = { commit, date, label, files }; files has ms2130 and
+ * release = { tag, label, files }, main = { commit, date, label, pinned, files }; files has ms2130 and
  * ms2131 as far as they are there. label is what the page shows next to the choice.
  */
 export function parseIndex(data) {
@@ -77,7 +79,7 @@ export function parseIndex(data) {
     const files = parseFiles(m.files);
     const date = typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(m.date) ? m.date.slice(0, 10) : null;
     const short = m.commit.slice(0, 7);
-    if (files) out.main = { commit: m.commit, date, label: date ? `${short}, ${date}` : short, files };
+    if (files) out.main = { commit: m.commit, date, label: date ? `${short}, ${date}` : short, pinned: m.pinned === true, files };
   }
   return out;
 }

@@ -8,12 +8,13 @@ import assert from 'node:assert/strict';
 
 import { makeImage } from './sim.js';
 import { parseIndex } from '../src/hosted.js';
-import { sha256, parseSha256Sums, pickReleaseAssets, sumFor, checkImage, pickRun, pickArtifact, buildIndex, outDir, writeOut, API }
+import { sha256, parseSha256Sums, pickReleaseAssets, sumFor, checkImage, pickRun, pickArtifact, buildIndex, outDir, writeOut, readPinned,
+  pinnedIfNewer, API }
   from '../scripts/fetch-firmware.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildPinned, pinArgs } from '../scripts/pin-main.mjs';
+import { buildPinned, pinArgs, main as pinMain } from '../scripts/pin-main.mjs';
 
 const I30 = Buffer.from(makeImage(0x2130, { seed: 21 }));
 const I31 = Buffer.from(makeImage(0x2131, { seed: 22 }));
@@ -204,4 +205,66 @@ test('pin-main checks a CI build before it pins it', () => {
   assert.throws(() => pinArgs([...ok, '--force', 'x'], '/page'), /^Error: usage:/);
   assert.throws(() => pinArgs(['--from', '/ci', '--commit', '4405db5', '--date', '2026-12-27T02:02:28Z'], '/page'), /full 40 hex digits/);
   assert.throws(() => pinArgs(['--from', '/ci', '--commit', COMMIT, '--date', '27 Dec'], '/page'), /--date wants/);
+});
+
+test('the pinned build is read back, checked, and offered only while it is newer than the release', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinned-test-'));
+  try {
+    const from = join(dir, 'ci');
+    const out = join(dir, 'pinned');
+    mkdirSync(from);
+    for (const [name, bytes] of Object.entries(ciFiles())) writeFileSync(join(from, name), bytes);
+    assert.equal(readPinned(out), null, 'no pinned/ is not an error');
+    const said = console.log;
+    console.log = () => {};
+    try {
+      pinMain(['--from', from, '--commit', COMMIT, '--date', '2026-12-27T02:02:28Z', '--out', out]);
+    } finally {
+      console.log = said;
+    }
+    assert.deepEqual(readdirSync(out).sort(), ['open_ms2130.bin', 'open_ms2131.bin', 'pinned.json']);
+    const pinned = readPinned(out);
+    assert.equal(pinned.commit, COMMIT);
+    assert.equal(pinned.pinned, true);
+    assert.deepEqual(pinned.files.ms2131, { name: 'open_ms2131.bin', bytes: I31 });
+
+    // into the index: marked as pinned, files renamed after the commit, and the page reads it
+    const { index, writes } = buildIndex({ release: { tag: 'v0.3.0', files: pinned.files }, main: pinned });
+    assert.equal(index.main.pinned, true);
+    assert.equal(index.main.files.ms2130.path, 'main/open_ms2130-4405db5.bin');
+    assert.ok(writes.some((w) => w.path === 'main/open_ms2131-4405db5.bin'));
+    assert.equal(parseIndex(JSON.parse(JSON.stringify(index))).main.pinned, true);
+    // a build from CI is not marked
+    const fromCi = buildIndex({ main: { commit: COMMIT, date: pinned.date, files: pinned.files } });
+    assert.equal('pinned' in fromCi.index.main, false);
+
+    // offered while the release is older, left out once a release is as new
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.3.0', published: '2026-12-20T02:13:32Z' }), pinned);
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.4.0', published: '2026-12-27T02:02:28Z' }), null);
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.4.0', published: '2027-01-02T00:00:00Z' }), null);
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.3.0', published: null }), pinned);
+    assert.equal(pinnedIfNewer(null, { tag: 'v0.3.0', published: '2026-12-20T02:13:32Z' }), null);
+
+    // a file that no longer is what pinned.json says stops the build
+    writeFileSync(join(out, 'open_ms2131.bin'), I30);
+    assert.throws(() => readPinned(out), /pinned\/open_ms2131\.bin: sha256 .* does not match pinned\.json/);
+    writeFileSync(join(out, 'open_ms2131.bin'), I31);
+    const json = JSON.parse(readFileSync(join(out, 'pinned.json'), 'utf8'));
+    writeFileSync(join(out, 'pinned.json'), JSON.stringify({ ...json, commit: '4405db5' }));
+    assert.throws(() => readPinned(out), /no full commit/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the pinned build in the repository is intact', () => {
+  const pinned = readPinned(join(import.meta.dirname, '..', 'pinned'));
+  assert.ok(pinned, 'pinned/ is there');
+  assert.match(pinned.commit, /^[0-9a-f]{40}$/);
+});
+
+test('a release carries its date, for the comparison with the pinned build', () => {
+  assert.equal(pickReleaseAssets(release()).published, null);
+  assert.equal(pickReleaseAssets({ ...release(), published_at: '2026-12-20T02:13:32Z' }).published, '2026-12-20T02:13:32Z');
+  assert.equal(pickReleaseAssets({ ...release(), published_at: 'soon' }).published, null);
 });
