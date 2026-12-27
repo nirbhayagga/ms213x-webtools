@@ -10,5 +10,5 @@ export const LINKS = Object.freeze({
   releases: 'https://github.com/columna1/open-ms2130/releases',
   releaseApi: 'https://api.github.com/repos/columna1/open-ms2130/releases',
   // PROJECT LINK: the repository of this page. Not set yet: the footer says so while this is null.
-  project: 'https://github.com/nirbhayagga/open-ms2130-webflash',
+  project: 'https://github.com/nirbhayagga/ms213x-webtools',
 });

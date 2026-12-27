@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 the open-ms2130-webflash contributors
+Copyright (c) 2026 the ms213x-webtools contributors
 
 The protocol logic (the HID flash protocol, the image and board checks, the
 order of the flash sequence and the simulated cards of the tests) is a port of

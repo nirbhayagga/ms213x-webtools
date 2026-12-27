@@ -197,7 +197,7 @@ export function writeOut(out, index, writes) {
 // ---- everything below talks to the network ----
 
 async function get(url, token) {
-  const headers = { 'User-Agent': 'open-ms2130-webflash', Accept: 'application/vnd.github+json' };
+  const headers = { 'User-Agent': 'ms213x-webtools', Accept: 'application/vnd.github+json' };
   if (token && url.startsWith('https://api.github.com/')) headers.Authorization = `Bearer ${token}`;
   // A download that hangs ends here, not with the job's time limit
   const r = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(60_000) });

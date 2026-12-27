@@ -1,5 +1,5 @@
 {
-  "name": "open-ms2130-webflash",
+  "name": "ms213x-webtools",
   "version": "0.1.0",
   "description": "Browser (WebHID) firmware flasher for MS2130 / MS2131 HDMI capture cards",
   "license": "MIT",

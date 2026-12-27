@@ -101,7 +101,7 @@
         <p id="connect-error-text"></p>
         <details id="linux-help" class="more" hidden>
           <summary>Linux: let the browser use the card</summary>
-          <p>Create <code>/etc/udev/rules.d/70-ms2130-webflash.rules</code> with these three lines:</p>
+          <p>Create <code>/etc/udev/rules.d/70-ms213x-webtools.rules</code> with these three lines:</p>
           <pre class="code">KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2130", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2131", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uaccess"</pre>

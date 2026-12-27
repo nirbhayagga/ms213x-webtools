@@ -1,4 +1,4 @@
-# open-ms2130-webflash
+# ms213x-webtools
 
 A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change.
 
@@ -155,7 +155,7 @@ Then open <http://localhost:8000/> in Chrome or Edge. `--bind 127.0.0.1` keeps t
 
 ### Linux: a udev rule is needed
 
-Chrome talks to the card through `/dev/hidraw*`, which normal users can't open. Without a rule the card shows up in the browser's list, but then the page says the browser could not open it. Create `/etc/udev/rules.d/70-ms2130-webflash.rules`:
+Chrome talks to the card through `/dev/hidraw*`, which normal users can't open. Without a rule the card shows up in the browser's list, but then the page says the browser could not open it. Create `/etc/udev/rules.d/70-ms213x-webtools.rules`:
 
 ```
 KERNEL=="hidraw*", ATTRS{idVendor}=="345f", ATTRS{idProduct}=="2130", TAG+="uaccess"
