@@ -1,0 +1,34 @@
+# Headers Cloudflare Pages sends with the site's files. Python's http.server and other local
+# servers ignore this file, so the page must keep working without it.
+#
+# The Content-Security-Policy is the one in index.html's meta tag plus frame-ancestors, which a
+# meta tag cannot set. A browser applies both, so a source has to be allowed in both places:
+# change them together (tests/site.test.js fails when they differ).
+#
+# Permissions-Policy: the page uses WebHID and nothing else that needs a permission.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: hid=(self), usb=(), serial=(), bluetooth=(), camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+
+# No file of the site has a version in its address that the page could rely on: the scripts
+# import each other by plain name, and firmware/index.json says which firmware is current. So a
+# browser has to ask each time whether its copy is still the newest (it may keep the copy, and
+# gets a short "not modified" answer when it is). The pictures are left to Pages' default.
+
+/
+  Cache-Control: no-cache
+
+/style.css
+  Cache-Control: no-cache
+
+/src/*
+  Cache-Control: no-cache
+
+/firmware/*
+  Cache-Control: no-cache
