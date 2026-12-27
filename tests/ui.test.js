@@ -143,8 +143,12 @@ test('card status and settings: two sections that open', () => {
   assert.match(page.html, /<details id="tools" class="tool is-off">/);
   assert.match(page.html, /<details id="settings" class="tool is-off">/);
   assert.match(readFileSync(new URL('../style.css', import.meta.url), 'utf8'), /details\.tool\.is-off > summary \{[^}]*pointer-events: none/);
-  assert.match(page.html, /<title>open-ms2130 web tools<\/title>/);
-  assert.match(page.html, /<h1>open-ms2130 web tools<\/h1>/);
+  assert.match(page.html, /<title>ms213x web tools<\/title>/);
+  assert.match(page.html, /<h1>ms213x web tools<\/h1>/);
+  // right under the name, not only in the footer: whose page this is not
+  assert.match(page.html, /<h1>ms213x web tools<\/h1>\s*<p class="unofficial">Unofficial tools[^<]*<a id="link-firmware-top">open-ms2130<\/a> firmware\.\s*Not part of that project\.<\/p>/);
+  assert.match(page.html, /not part of open-ms2130 or endorsed by it/);
+  assert.doesNotMatch(page.html, /open-ms2130 web tools/);
   assert.ok(!/web flasher/i.test(page.html));
   render(view('status-unread'));
   assert.equal($('tools').className, 'tool');

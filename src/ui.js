@@ -437,7 +437,7 @@ export function unfold(n) {
 
 /** The parts of the page that never change: the links and the copy button */
 export function setup() {
-  for (const [id, url] of [['link-firmware', LINKS.firmware], ['link-releases', LINKS.releases],
+  for (const [id, url] of [['link-firmware', LINKS.firmware], ['link-firmware-top', LINKS.firmware], ['link-releases', LINKS.releases],
     ['link-releases-pick', LINKS.releases], ['link-project', LINKS.project]]) {
     if (!url) continue;
     const a = $(id);

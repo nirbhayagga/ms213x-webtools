@@ -10,7 +10,7 @@
      frame-ancestors; tests/site.test.js keeps the two alike. -->
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self'; form-action 'none'; base-uri 'none'">
-<title>open-ms2130 web tools</title>
+<title>ms213x web tools</title>
 <meta name="description" content="Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, see its status and change its settings, right from a Chromium browser. Nothing to install, nothing uploaded.">
 <link rel="canonical" href="https://ms213x-webtools.pages.dev/">
 <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)">
@@ -19,22 +19,24 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- What a chat or social site shows for a link to the page. These addresses have to be whole. -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="open-ms2130 web tools">
-<meta property="og:title" content="open-ms2130 web tools">
+<meta property="og:site_name" content="ms213x web tools">
+<meta property="og:title" content="ms213x web tools">
 <meta property="og:description" content="Write open firmware to MS2130 and MS2131 HDMI capture cards, see their status and change their settings. Right from the browser, nothing to install.">
 <meta property="og:url" content="https://ms213x-webtools.pages.dev/">
 <meta property="og:image" content="https://ms213x-webtools.pages.dev/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="open-ms2130 web tools: write open firmware to MS2130 and MS2131 HDMI capture cards, see their status and change their settings.">
+<meta property="og:image:alt" content="ms213x web tools: write open firmware to MS2130 and MS2131 HDMI capture cards, see their status and change their settings.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header class="top">
-    <h1>open-ms2130 web tools</h1>
+    <h1>ms213x web tools</h1>
+    <p class="unofficial">Unofficial tools for capture cards that run the <a id="link-firmware-top">open-ms2130</a> firmware.
+      Not part of that project.</p>
     <p class="lead">Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, right from this browser. On a
       card that already runs open-ms2130, it also shows the card's status and changes its settings.
       Nothing is uploaded: firmware files and backups stay on this computer.</p>
@@ -450,7 +452,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
       <li>This page's source: <a id="link-project" hidden>repository</a>
         <span id="project-unset" class="tag">not published yet</span></li>
       <li>Licence: <a href="LICENSE">MIT</a>. No warranty.</li>
-      <li>A separate project: not part of open-ms2130 and not affiliated with MacroSilicon.</li>
+      <li>A separate project: not part of open-ms2130 or endorsed by it, and not affiliated with MacroSilicon.</li>
     </ul>
   </footer>
 </main>
