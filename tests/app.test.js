@@ -25,7 +25,8 @@ test('the page may only ask its own origin and the GitHub release list', () => {
   const asks = readFileSync(new URL('../src/hosted.js', import.meta.url), 'utf8').match(/fetchFn\([^)]*\)/g);
   assert.deepEqual(asks, ["fetchFn(INDEX_URL, { cache: 'no-cache' })", 'fetchFn(url)', "fetchFn(FIRMWARE_DIR + file.path, { cache: 'no-cache' })"]);
   const body = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
-  assert.ok(!/https?:\/\/(?!localhost)/.test(body));
+  // The one address in it is its own: the published page, for links to it and their preview
+  assert.ok(!/https?:\/\/(?!localhost|ms213x-webtools\.pages\.dev\/)/.test(body));
 });
 
 test('connect, backup, verify and write on a simulated card', async () => {

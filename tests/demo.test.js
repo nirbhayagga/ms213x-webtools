@@ -112,7 +112,8 @@ test('every element src/ui.js and src/demo.js name is in the page, and the page 
     for (const id of ids) assert.ok(html.includes(`id="${id}"`), `${name}: index.html has no #${id}`);
   }
   const body = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
-  assert.ok(!/https?:\/\/(?!localhost)/.test(body));
+  // The one address in it is its own: the published page, for links to it and their preview
+  assert.ok(!/https?:\/\/(?!localhost|ms213x-webtools\.pages\.dev\/)/.test(body));
   assert.match(html, /script-src 'self'; style-src 'self'; connect-src 'self' https:\/\/api\.github\.com;/);
   assert.ok(!/<style|style="|onclick=|<script>(?!<)/.test(html), 'no inline styles or scripts');
 });
