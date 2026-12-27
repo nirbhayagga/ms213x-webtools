@@ -4,6 +4,8 @@ A web page that backs up, writes and checks the firmware of MacroSilicon **MS213
 
 It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://github.com/columna1/open-ms2130) firmware, and runs the same checks before it erases anything.
 
+This is a separate project, not part of open-ms2130 and not affiliated with MacroSilicon. Problems with the page belong here, not in the firmware's issue tracker.
+
 > **Status: early.** Tried on real cards with ungoogled Chromium 149 on Linux: connect and identify (open-ms2130 and stock firmware), backup (byte-exact on both), verify (match and mismatch) and a write onto a card that runs open-ms2130 (write 11.1 s, read back 17.2 s, verified). **Not tried on a card yet:** the restart without a replug from the browser, a write from the stock firmware and from the ROM loader, and the new page layout with a real card. The protocol and every check also run against simulated cards in the tests. Start with a spare card and the [checklist](#first-hardware-test) below.
 
 ## What it does
