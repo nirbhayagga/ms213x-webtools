@@ -614,7 +614,7 @@ async function restartAndFind(ask) {
       return found;
     }
     log('The browser did not show the card to the page again.');
-    forget(`The ${boardName} should have restarted. Press Connect to check.`);
+    forget(`The ${boardName} should have restarted. Press Connect to check. If it is not listed there, unplug it and plug it back in.`);
     return { outcome: 'none' };
   } finally {
     state.restarting = false;
@@ -673,7 +673,7 @@ function onFlash() {
       lastResult('ok', `${verified}\nThe card restarted and runs the new firmware\n${times}`);
     } else if (restart.outcome === 'none') {
       state.outcome = { kind: 'check', text: `${times}.` };
-      lastResult('ok', `${verified}\nThe card should have restarted. Press Connect to check.\n${times}`);
+      lastResult('ok', `${verified}\nThe card should have restarted. Press Connect to check. If it is not listed there, unplug it and plug it back in.\n${times}`);
     } else if (restart.outcome === 'rom') {
       state.outcome = { kind: 'rom' };
       lastResult('warn', `${verified}\nThe card came back as the ROM loader (534d:2130): its loader did not accept the image.\n${times}`);
@@ -731,7 +731,7 @@ async function onRestart() {
       back: { kind: 'ok', text: 'The card restarted.' },
       not: { kind: 'warn', text: `The card didn't restart. ${r.why} ${replug}` },
       stayed: { kind: 'warn', text: "The card was asked to restart, but it didn't. Unplug it and plug it back in." },
-      none: { kind: 'info', text: 'The card should have restarted. Press Connect to check.' },
+      none: { kind: 'info', text: 'The card should have restarted. Press Connect to check. If it is not listed there, unplug it and plug it back in.' },
       rom: { kind: 'warn', text: "The card came back in recovery mode: the chip didn't accept the firmware on it. " +
         'Press Connect, pick "USB Video" (Vendor: 0x534D), choose the board and write a firmware file.' },
     }[r.outcome];

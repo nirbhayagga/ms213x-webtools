@@ -163,7 +163,7 @@ export const STATES = {
   },
   'done-check': {
     about: 'success: the card restarted, but the browser did not show it to the page again',
-    view: view({ cardGone: 'The MS2131 should have restarted. Press Connect to check.', image: IMAGE, outcome: { kind: 'check', text: TIMES } }),
+    view: view({ cardGone: 'The MS2131 should have restarted. Press Connect to check. If it is not listed there, unplug it and plug it back in.', image: IMAGE, outcome: { kind: 'check', text: TIMES } }),
   },
   'restart-rom': {
     about: 'the card restarted into the ROM loader: the chip did not accept the image',
