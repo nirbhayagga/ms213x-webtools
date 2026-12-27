@@ -8,7 +8,7 @@ It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://
 
 This is a separate project, not part of open-ms2130 and not affiliated with MacroSilicon. I contribute to open-ms2130, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
 
-> **Status: early.** Tried on real cards with ungoogled Chromium 149 on Linux: connect and identify (open-ms2130 and stock firmware), backup (byte-exact on both), verify (match and mismatch) and a write onto a card that runs open-ms2130 (write 11.1 s, read back 17.2 s, verified). **Not tried on a card yet:** the restart without a replug from the browser, a write from the stock firmware and from the ROM loader, and the new page layout with a real card. The protocol and every check also run against simulated cards in the tests. Start with a spare card and the [checklist](#first-hardware-test) below.
+> **Status: early.** Tried on real cards with Chrome and Chromium 149 on Linux, on an MS2131 and an MS2130: connect and identify (open-ms2130 and stock firmware), backup (byte-exact on both), verify (match and mismatch), a write onto a card that runs open-ms2130 followed by the restart without a replug, the "Restart" button, and a write through the ROM loader in recovery mode. Status and settings were tried on an MS2131: the status lines, the latency setting, first copy and "Save as default". **Not tried on a card yet:** a write from the stock firmware, status and settings on an MS2130, the picture shape, HDR and jack level settings, and anything on Windows or in Edge. The protocol and every check also run against simulated cards in the tests. Start with a spare card and the [checklist](#first-hardware-test) below.
 
 ## What it does
 
@@ -45,7 +45,7 @@ Below the steps, for a connected card that runs open-ms2130: what `open-ms2130-c
 
 The layouts are those of `docs/registers.md` of open-ms2130 ("USB HID Vendor Protocol": status pages `0xA1`, settings op `0xA2`) and of `tools/open_ms2130_ctl.c`. The pages with the flash's unique ID (5, 6 and 10), which is the card's USB serial number, are never read.
 
-**Not tried on a card yet:** all of it. See [the checklist](#status-and-settings-on-a-card).
+Tried on an MS2131 so far (status, latency, first copy, saving); the rest is in [the checklist](#status-and-settings-on-a-card).
 
 ### Starting the new firmware without a replug
 
@@ -291,7 +291,7 @@ For a person with a **spare** card, ideally an MS2131 that runs open-ms2130 (the
 
 ### Status and settings on a card
 
-Nothing of this has been tried on a card. With an MS2131 and an MS2130 that run open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
+Parts of this passed on an MS2131 with Chrome on Linux: the status lines of point 1 (with a signal, without one, and with a 2560x1440 input), and latency, first copy and "Save as default" of point 3. The rest is open. With an MS2131 and an MS2130 that run open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
 
 1. Connect and open "Card status" and its "More". Every line should say what `open-ms2130-ctl status` says: input, output, USB link, latency, clocks, build. Change the source's mode, start and stop a capture, pull the HDMI cable, and press "Refresh" each time.
 2. Tick "Every 2 seconds" with a capture running in OBS. The lines should follow, the capture should not stutter visibly, and a backup started meanwhile should come out byte for byte as before (compare it with the native tool's).
