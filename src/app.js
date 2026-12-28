@@ -77,7 +77,7 @@ function toolsView() {
   const info = state.info;
   const off = (summary) => ({ summary, settingsSummary: summary, ready: false, live: null, error: null, auto: false, noSave: null, settings: null });
   if (!info) return off('Connect a card first.');
-  if (info.s) return off("The MS2130S isn't supported here.");
+  if (info.s) return off("The MS2130S and MS2131S aren't supported here.");
   if (info.firmware === 'rom') return off('The card is in recovery mode: write firmware first.');
   if (info.firmware !== 'open-ms2130') return off('Needs open-ms2130 on the card. This card runs the stock firmware.');
   if (!state.status) return off("The firmware on the card didn't answer. It may be from before this feature.");
@@ -368,7 +368,7 @@ async function onConnect() {
     await refresh();
     syncHosted(); // not awaited: the page shows the card while a download for it runs
     if (card.info.s) {
-      lastResult('warn', 'This is an MS2130S or its ROM loader, which this page does not support yet. ' +
+      lastResult('warn', 'This is an MS2130S or MS2131S, or their ROM loader, which this page does not support yet. ' +
         'Use open-ms2130-flash on Linux or macOS for it.');
     }
   } catch (e) {

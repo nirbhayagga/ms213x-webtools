@@ -56,7 +56,7 @@ const BEFORE = 'The firmware on the card is from before this setting.';
 function toolsFor(card) {
   const off = (summary) => ({ ...NO_TOOLS, summary, settingsSummary: summary });
   if (!card) return off('Connect a card first.');
-  if (card.s) return off("The MS2130S isn't supported here.");
+  if (card.s) return off("The MS2130S and MS2131S aren't supported here.");
   if (card.firmware === 'rom') return off('The card is in recovery mode: write firmware first.');
   if (card.firmware !== 'open-ms2130') return off('Needs open-ms2130 on the card. This card runs the stock firmware.');
   return TOOLS;

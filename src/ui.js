@@ -126,7 +126,7 @@ function flashHint(v, board, backedUp, out) {
     return v.card && board ? `${v.image.name} is on the ${board}.` : `${v.image.name} was written and checked.`;
   }
   if (!v.card) return 'Connect a card first.';
-  if (v.card.s) return "The MS2130S isn't supported yet.";
+  if (v.card.s) return "The MS2130S and MS2131S aren't supported yet.";
   if (!backedUp) return 'Back up first (step 2), or tick the box there.';
   if (!board && !v.image) return 'Choose the board first (step 1).';
   if (!v.image) return 'Choose a firmware file first (step 3).';

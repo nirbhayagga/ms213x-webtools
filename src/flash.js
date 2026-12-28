@@ -23,7 +23,7 @@ const MS2131 = 0x2131;
 function refuseS(card) {
   if (card.s) {
     throw new Refused(
-      'REFUSED: this is an MS2130S or its ROM loader, which this page does not support yet. Nothing was ' +
+      'REFUSED: this is an MS2130S or MS2131S, or their ROM loader, which this page does not support yet. Nothing was ' +
         'written. Use open-ms2130-flash on Linux or macOS for it.',
     );
   }

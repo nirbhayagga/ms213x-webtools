@@ -602,7 +602,7 @@ test('status and settings on simulated cards', async () => {
 
     const s = new SimCard({ pid: 0x2132, kind: 'stock' });
     await connectTo(s);
-    unavailable("The MS2130S isn't supported here.");
+    unavailable("The MS2130S and MS2131S aren't supported here.");
     await poke(s);
     assert.equal(s.configOps.length, 0);
 

@@ -78,12 +78,12 @@ export function checkTarget(card, image, forced = null) {
   if (!b) {
     throw new Refused(
       'REFUSED: the ROM loader does not say which board this is. Read the marking on the chip ' +
-        `or the card's label, then choose the board (${card.s ? 'MS2130S' : 'MS2130 or MS2131'}).`,
+        `or the card's label, then choose the board (${card.s ? 'MS2130S or MS2131S' : 'MS2130 or MS2131'}).`,
     );
   }
   if (card.s !== b.s || image.s !== b.s || (ib && ib !== b)) {
-    const imageFor = ib ? ib.name : image.s ? 'MS2130S' : 'MS2130 or MS2131';
-    const cardIs = card.s !== b.s ? (card.s ? 'MS2130S' : 'MS2130 or MS2131') : b.name;
+    const imageFor = ib ? ib.name : image.s ? 'MS2130S or MS2131S' : 'MS2130 or MS2131';
+    const cardIs = card.s !== b.s ? (card.s ? 'MS2130S or MS2131S' : 'MS2130 or MS2131') : b.name;
     throw new Refused(`REFUSED: the image is for the ${imageFor}, the card is an ${cardIs}. Nothing was written.`);
   }
   if (!ib && !forced) {

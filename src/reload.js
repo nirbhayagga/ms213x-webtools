@@ -16,7 +16,7 @@
 import { HEADER_LEN, TIMEOUT } from './protocol.js';
 import { imageLen } from './image.js';
 
-const CAN_RESTART = [0x2130, 0x2131]; // not the MS2130S
+const CAN_RESTART = [0x2130, 0x2131]; // not the S boards
 
 export const OP_STATUS = 0xa1;
 export const OP_RELOAD = 0xa4;

@@ -35,7 +35,7 @@ function fakeDevice({ reportId = 0, bytes = 8, reply = null, fail = null, hang =
 
 test('the filters cover every USB ID the protocol code knows, and nothing else', () => {
   for (const f of FILTERS) assert.ok(findCard(f.vendorId, f.productId));
-  assert.equal(FILTERS.length, 5);
+  assert.equal(FILTERS.length, 6);
 });
 
 test('the report ID and length come from the collections', () => {

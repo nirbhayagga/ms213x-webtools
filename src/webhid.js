@@ -18,7 +18,8 @@ export const FILTERS = Object.freeze([
   { vendorId: 0x345f, productId: 0x2131 }, // MS2131
   { vendorId: 0x534d, productId: 0x2130 }, // ROM loader of both
   { vendorId: 0x345f, productId: 0x2132 }, // MS2130S: recognised, so that the page can say why not
-  { vendorId: 0x345f, productId: 0x0001 }, // its ROM loader
+  { vendorId: 0x345f, productId: 0x2133 }, // MS2131S: the same
+  { vendorId: 0x345f, productId: 0x0001 }, // their ROM loader
 ]);
 
 export function hasWebHid() {
@@ -72,7 +73,7 @@ export function identify(device) {
 
 export function describe(info) {
   const fw = { 'open-ms2130': 'running open-ms2130', stock: 'running the stock firmware', rom: 'in the ROM loader' }[info.firmware];
-  if (!info.board) return info.s ? 'MS2130S ROM loader' : 'ROM loader (MS2130 or MS2131, it cannot tell which)';
+  if (!info.board) return info.s ? 'ROM loader of an MS2130S or MS2131S' : 'ROM loader (MS2130 or MS2131, it cannot tell which)';
   return `${info.board.name}, ${fw}`;
 }
 

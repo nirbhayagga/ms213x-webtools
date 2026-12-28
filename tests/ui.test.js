@@ -126,7 +126,7 @@ test('card status and settings: two sections that open', () => {
   // no card, and cards that have neither: one line each, nothing inside
   for (const [name, line] of [['start', 'Connect a card first.'], ['connected-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'],
     ['status-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'], ['connected-rom', 'The card is in recovery mode: write firmware first.'], ['status-recovery', 'The card is in recovery mode: write firmware first.'],
-    ['connected-s', "The MS2130S isn't supported here."]]) {
+    ['connected-s', "The MS2130S and MS2131S aren't supported here."]]) {
     render(view(name));
     assert.equal($('tools-status').textContent, line, name);
     assert.equal($('settings-status').textContent, line, name);

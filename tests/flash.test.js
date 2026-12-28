@@ -135,20 +135,22 @@ test('images without a known USB ID, for an unknown one, or for the MS2130S', as
   assert.ok(written(card, plain));
 
   const other = makeCard(0x2130);
-  await assert.rejects(run(flash, other, makeImage(0x2133), { forced: MS2130 }),
-    /REFUSED: the image is for 345f:2133, which this tool does not know/);
+  await assert.rejects(run(flash, other, makeImage(0x2134), { forced: MS2130 }),
+    /REFUSED: the image is for 345f:2134, which this tool does not know/);
   await assert.rejects(run(flash, other, makeImage(0x2132, { s: true })),
     /REFUSED: the image is for the MS2130S, the card is an MS2130\. Nothing was written\./);
+  await assert.rejects(run(flash, other, makeImage(0x2133, { s: true })),
+    /REFUSED: the image is for the MS2131S, the card is an MS2130\. Nothing was written\./);
   assert.ok(other.untouched());
 });
 
-test('an MS2130S card is refused for everything', async () => {
-  for (const pid of [0x2132, 0x0001]) {
+test('an MS2130S or MS2131S card is refused for everything', async () => {
+  for (const pid of [0x2132, 0x2133, 0x0001]) {
     const card = makeCard(0x2132);
     card.boardPid = pid;
     const image = makeImage(0x2132, { s: true });
     for (const op of [backup, verify, flash]) {
-      await assert.rejects(run(op, card, image, { forced: MS2130S }), /REFUSED: this is an MS2130S/);
+      await assert.rejects(run(op, card, image, { forced: MS2130S }), /REFUSED: this is an MS2130S or MS2131S, or their ROM loader/);
     }
     await assert.rejects(run(flash, card, makeImage(0x2130)), Refused);
     assert.ok(card.untouched());

@@ -12,7 +12,7 @@ export const VID = 0x345f;
 export const HEADER_LEN = 0x30;
 export const PAGE = 256;
 export const FLASH_LEN = 0x10000; // MS2130 / MS2131: the image and the MS2131's serial number
-export const S_IMAGE_LEN = 0x18034; // MS2130S: header, 96 KB code, two checksums
+export const S_IMAGE_LEN = 0x18034; // MS2130S, MS2131S: header, 96 KB code, two checksums
 export const BUF_LEN = 0x18100;
 export const SERIAL_ADDR = 0xfc40; // MS2131 cards: their serial number, 8 bytes of 0..9
 
@@ -23,6 +23,7 @@ export const BOARDS = Object.freeze([
   Object.freeze({ pid: 0x2130, s: false, name: 'MS2130' }),
   Object.freeze({ pid: 0x2131, s: false, name: 'MS2131' }),
   Object.freeze({ pid: 0x2132, s: true, name: 'MS2130S' }),
+  Object.freeze({ pid: 0x2133, s: true, name: 'MS2131S' }),
 ]);
 
 export function boardByPid(pid) {

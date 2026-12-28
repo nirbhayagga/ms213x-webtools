@@ -87,7 +87,7 @@ Checks before anything is erased, the same as the native tool:
   | ROM loader (`534d:2130`) | 16 s | 22 s |
   | stock firmware | 37 s | 55 s |
 
-- **MS2130 and MS2131 only.** An MS2130S (`345f:2132`, ROM loader `345f:0001`) is recognised and refused with a message; use the native tool for it.
+- **MS2130 and MS2131 only.** An MS2130S (`345f:2132`) or MS2131S (`345f:2133`), or their ROM loader (`345f:0001`), is recognised and refused with a message; use the native tool for them.
 - **"Latest release" and "Tested main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
 - **The restart without a replug needs open-ms2130 from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.

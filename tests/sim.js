@@ -110,7 +110,7 @@ export class SimCard {
 
   get vid() { return this.rom ? 0x534d : VID; }
   get pid() { return this.rom ? 0x2130 : this.boardPid; }
-  get s() { return !this.rom && (this.boardPid === 0x2132 || this.boardPid === 1); }
+  get s() { return !this.rom && (this.boardPid === 0x2132 || this.boardPid === 0x2133 || this.boardPid === 1); }
   /** What the report descriptor declares */
   get reportId() { return this.rom ? 0 : this.s || this.kind === 'open' || this.kind === 'old' ? 1 : 0; }
   get keepsSerial() { return !this.rom && this.kind === 'open'; }
