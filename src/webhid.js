@@ -7,7 +7,7 @@
 // simulated device. Only requestCard() touches navigator.hid.
 //
 // Report framing, as in the Windows build of the native tool: the report ID and the length come
-// from the card's report descriptor (device.collections), not from a table. open-ms2130 declares
+// from the card's report descriptor (device.collections), not from a table. open-ms213x declares
 // report ID 1, the stock firmware and the ROM loader of the MS2130 / MS2131 declare none (ID 0).
 // With WebHID the ID is always a separate argument and never part of the data that is sent.
 
@@ -59,7 +59,7 @@ export function featureShape(device) {
  * What a HIDDevice is: null = not a card, else
  * { s, board, firmware, shape } with firmware 'open-ms2130' | 'stock' | 'rom'.
  * The native tool prints the manufacturer and product strings; WebHID only has the product
- * name, and stock cards carry many names. The report ID tells the two apart: open-ms2130
+ * name, and stock cards carry many names. The report ID tells the two apart: open-ms213x
  * declares one, the stock firmware of the MS2130 and MS2131 does not.
  */
 export function identify(device) {
@@ -72,7 +72,7 @@ export function identify(device) {
 }
 
 export function describe(info) {
-  const fw = { 'open-ms2130': 'running open-ms2130', stock: 'running the stock firmware', rom: 'in the ROM loader' }[info.firmware];
+  const fw = { 'open-ms2130': 'running open-ms213x', stock: 'running the stock firmware', rom: 'in the ROM loader' }[info.firmware];
   if (!info.board) return info.s ? 'ROM loader of an MS2130S or MS2131S' : 'ROM loader (MS2130 or MS2131, it cannot tell which)';
   return `${info.board.name}, ${fw}`;
 }

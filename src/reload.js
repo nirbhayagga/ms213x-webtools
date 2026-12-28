@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 //
 // Starting the image in the flash without a replug ("reload"), ported from start_image() of
-// tools/open_ms2130_flash.c and reload_cmd() of tools/open_ms2130_ctl.c of open-ms2130.
+// tools/open_ms2130_flash.c and reload_cmd() of tools/open_ms2130_ctl.c of open-ms213x.
 //
-// An MS2130 or MS2131 that runs open-ms2130 with status protocol >= 19 can restart through the chip's own
+// An MS2130 or MS2131 that runs open-ms213x with status protocol >= 19 can restart through the chip's own
 // flash loader: HID op A4 go 'L' 'D' -> [A4, go, result]. go = 0 only checks, go = 1 with
 // result 0 starts it. The firmware leaves once the host has read that answer, the card is off
 // USB for about a second and comes back with the image from the flash (or as the ROM loader
@@ -43,7 +43,7 @@ export function imageHasCatch(img) {
 }
 
 /**
- * One status page of open-ms2130: A1 page -> [A1, page, d0..d5].
+ * One status page of open-ms213x: A1 page -> [A1, page, d0..d5].
  * Returns d0..d5, or null when the answer is not for this page (firmware without the op never
  * puts A1 in front).
  */
@@ -55,7 +55,7 @@ export async function readStatusPage(transport, page) {
 }
 
 /**
- * What the running open-ms2130 says about itself: null when it does not answer status pages, else
+ * What the running open-ms213x says about itself: null when it does not answer status pages, else
  * { proto, canReload, build }. build = { id, count, dirty } (the first 8 hex digits of the git
  * commit, the commit count, built from a changed tree) or null when the build has no git ID.
  * Nothing in these pages is a serial number.
@@ -78,7 +78,7 @@ export async function readStatus(transport) {
 /** Why a card or an image cannot do the restart, in a sentence each */
 export const WHY_NOT = Object.freeze({
   board: 'Only an MS2130 or MS2131 written as what it is can restart by itself.',
-  firmware: 'Only a card that runs open-ms2130 can restart by itself.',
+  firmware: 'Only a card that runs open-ms213x can restart by itself.',
   image: 'This firmware file is from before the restart feature, or does not have it.',
   proto: 'The firmware on the card is from before the restart feature.',
   build: 'The firmware on the card was built without the restart feature.',
@@ -101,7 +101,7 @@ export function refusalText(code) {
 }
 
 /**
- * The checks that need no report: is this an MS2130 or MS2131 that runs open-ms2130, and was
+ * The checks that need no report: is this an MS2130 or MS2131 that runs open-ms213x, and was
  * it written as the board it is?
  * card = { board, firmware } as identify() of src/webhid.js gives it, target = the board that was
  * written (the card's own, or the one the user chose). Returns null when it may, else a key of
@@ -153,7 +153,7 @@ async function attempt(transport, card, target, img, checkFirst) {
 /**
  * After a verified write: ask the running firmware to restart through the ROM's flash loader,
  * which loads the new image as a replug does. It is the OLD firmware that does this, so it must
- * be open-ms2130 on an MS2130 or MS2131 and have the op, and the NEW image must have the catch.
+ * be open-ms213x on an MS2130 or MS2131 and have the op, and the NEW image must have the catch.
  *
  * card   = { board, firmware } of the connected card
  * img    = { d, len, s } of the image that was just written and verified

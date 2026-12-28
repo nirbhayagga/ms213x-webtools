@@ -33,15 +33,15 @@ test('write and restart on a simulated card', async () => {
   try {
     await import('../src/app.js');
     assert.equal($('step-1').className, 'step is-open is-current');
-    assert.equal($('link-firmware').href, 'https://github.com/columna1/open-ms2130');
+    assert.equal($('link-firmware').href, 'https://github.com/columna1/open-ms213x');
     assert.equal($('link-project').hidden, false);
     assert.equal($('project-unset').hidden, true);
 
     // Connect: the card panel says what it is and that it can restart by itself
     await $('connect').click();
-    assert.equal($('card-status').textContent, 'MS2131, running open-ms2130');
+    assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');
     assert.equal($('card-board').textContent, 'MS2131');
-    assert.equal($('card-runs').textContent, 'open-ms2130');
+    assert.equal($('card-runs').textContent, 'open-ms213x');
     assert.equal($('card-build').textContent, '6bff1cea, commit 412');
     assert.equal($('restart-row').hidden, false);
     assert.equal($('step-1').className, 'step is-done');
@@ -99,7 +99,7 @@ test('write and restart on a simulated card', async () => {
     assert.deepEqual(card.reloadOps, [1]);
     assert.equal(card.restarts, 1);
     assert.equal(hid.choosers, 1, 'no second chooser');
-    assert.equal($('card-status').textContent, 'MS2131, running open-ms2130');
+    assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');
     assert.equal($('backup').disabled, false, 'connected to the card that came back');
     assert.deepEqual(Buffer.from(card.flash.subarray(0, NEW.length)), Buffer.from(NEW));
     assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], sn);
@@ -151,7 +151,7 @@ test('write and restart on a simulated card', async () => {
     assert.equal(card.restarts, 3);
     await $('connect').click();
     assert.equal(hid.choosers, 2);
-    assert.equal($('card-status').textContent, 'MS2131, running open-ms2130');
+    assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');
     assert.equal($('have-backup').checked, false, 'a newly connected card needs the backup step again');
     assert.equal($('flash').disabled, true);
     await tick('have-backup', true);

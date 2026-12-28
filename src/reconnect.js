@@ -4,7 +4,7 @@
 // that comes back is a new HIDDevice. The old one gets a "disconnect" event and leaves
 // getDevices(); the new one shows up in getDevices() and in a "connect" event, but only when the
 // browser still has the permission the user gave for the card. Chromium keeps it for a device
-// that reports a USB serial number, which open-ms2130 does. A ROM loader has none and is another
+// that reports a USB serial number, which open-ms213x does. A ROM loader has none and is another
 // USB ID, so it normally needs the chooser again.
 //
 // This file takes the hid object as an argument (navigator.hid in the page, a simulated one in

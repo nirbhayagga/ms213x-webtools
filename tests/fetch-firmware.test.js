@@ -18,7 +18,7 @@ import { buildPinned, pinArgs, main as pinMain } from '../scripts/pin-main.mjs';
 
 const I30 = Buffer.from(makeImage(0x2130, { seed: 21 }));
 const I31 = Buffer.from(makeImage(0x2131, { seed: 22 }));
-const DL = 'https://github.com/columna1/open-ms2130/releases/download/v0.3.0/';
+const DL = 'https://github.com/columna1/open-ms213x/releases/download/v0.3.0/';
 const asset = (name, bytes) => ({ name, size: bytes.length, digest: `sha256:${sha256(bytes)}`, browser_download_url: DL + name });
 const sumsText = `${sha256(I30)}  open_ms2130-v0.3.0.bin\n${sha256(I31)}  open_ms2131-v0.3.0.bin\n`;
 const release = () => ({
@@ -62,6 +62,14 @@ test('the two board images and SHA256SUMS are picked from a release', () => {
   const elsewhere = release();
   elsewhere.assets[1].browser_download_url = 'https://example.org/open_ms2131-v0.3.0.bin';
   assert.throws(() => pickReleaseAssets(elsewhere), /unexpected download address/);
+  // the repository's name before 2026-12-28: GitHub redirects it, the script does not take it
+  const oldName = release();
+  for (const a of oldName.assets) a.browser_download_url = a.browser_download_url.replace('/columna1/open-ms213x/', '/columna1/open-ms2130/');
+  assert.equal(oldName.assets[0].browser_download_url, 'https://github.com/columna1/open-ms2130/releases/download/v0.3.0/open_ms2130-v0.3.0.bin');
+  assert.throws(() => pickReleaseAssets(oldName), /open_ms2130-v0\.3\.0\.bin: unexpected download address/);
+  const newName = pickReleaseAssets(release());
+  assert.equal(newName.files.ms2130.url, 'https://github.com/columna1/open-ms213x/releases/download/v0.3.0/open_ms2130-v0.3.0.bin');
+  assert.equal(newName.sums.url, 'https://github.com/columna1/open-ms213x/releases/download/v0.3.0/SHA256SUMS');
   assert.throws(() => pickReleaseAssets({ assets: [] }), /no usable tag name/);
   assert.throws(() => pickReleaseAssets({ message: 'API rate limit exceeded' }), /no usable tag name/);
 });

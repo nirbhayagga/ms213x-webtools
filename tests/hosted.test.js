@@ -12,7 +12,7 @@ import { makePage } from './page.js';
 import { parseIndex, loadIndex, fetchHosted, githubDigest, HostedError, INDEX_URL } from '../src/hosted.js';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const API = 'https://api.github.com/repos/columna1/open-ms2130/releases';
+const API = 'https://api.github.com/repos/columna1/open-ms213x/releases';
 
 const R30 = makeImage(0x2130, { seed: 11 });
 const R31 = makeImage(0x2131, { seed: 12, withCatch: true });
@@ -262,7 +262,7 @@ test('page: without an index both choices stay off and a file from the disk work
       assert.match($('log').textContent, /No firmware to download from this page: /);
 
       await $('connect').click();
-      assert.equal($('card-status').textContent, 'MS2131, running open-ms2130');
+      assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');
       assert.equal($('image-status').textContent, 'No file chosen yet.');
       $('image').files = [{ name: 'new.bin', arrayBuffer: async () => R31.buffer.slice(0) }];
       await $('image').fire('change');

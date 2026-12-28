@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // src/reload.js and src/reconnect.js: starting the new firmware without a replug. The simulated
-// open-ms2130 card answers status pages and the restart op as hid_handle_reload() of the firmware
+// open-ms213x card answers status pages and the restart op as hid_handle_reload() of the firmware
 // does, leaves USB once its answer was read, and comes back on a simulated navigator.hid.
 
 import { test } from 'node:test';

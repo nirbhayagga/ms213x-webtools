@@ -75,7 +75,7 @@ test('status and settings on simulated cards', async () => {
 
     // ---- An MS2131 with status protocol 20 ----
     await $('connect').click();
-    assert.equal($('card-status').textContent, 'MS2131, running open-ms2130');
+    assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');
     // both sections are closed: connecting read what the card is (pages 4 and 11) and no more
     assert.ok(!$('tools').open && !$('settings').open);
     assert.deepEqual([...card.pagesRead].sort((a, b) => a - b), [4, 11]);
@@ -464,7 +464,7 @@ test('status and settings on simulated cards', async () => {
     // ---- An MS2130 with status protocol 18: no HDR, no jack, no Extreme ----
     const small = new SimCard({ pid: 0x2130, kind: 'open', proto: 18 }).load(makeImage(0x2130, { seed: 3 }));
     await connectTo(small);
-    assert.equal($('card-status').textContent, 'MS2130, running open-ms2130');
+    assert.equal($('card-status').textContent, 'MS2130, running open-ms213x');
     assert.deepEqual(shownRows(), ['latency', 'pillarbox', 'firstcopy']);
     assert.equal($('row-hdr').hidden, true);
     assert.equal($('row-jack').hidden, true);
@@ -584,9 +584,9 @@ test('status and settings on simulated cards', async () => {
     const stock = new SimCard({ pid: 0x2131, kind: 'stock' }).load(IMAGE);
     await connectTo(stock);
     assert.equal($('card-status').textContent, 'MS2131, running the stock firmware');
-    unavailable('Needs open-ms2130 on the card. This card runs the stock firmware.');
+    unavailable('Needs open-ms213x on the card. This card runs the stock firmware.');
     await poke(stock);
-    unavailable('Needs open-ms2130 on the card. This card runs the stock firmware.');
+    unavailable('Needs open-ms213x on the card. This card runs the stock firmware.');
     assert.equal(stock.configOps.length, 0);
     assert.equal(stock.statusReads, 0);
     assert.ok(stock.untouched());

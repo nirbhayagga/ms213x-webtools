@@ -25,7 +25,7 @@ const state = {
   device: null,
   info: null, // { s, board, firmware, shape }
   transport: null,
-  status: null, // what open-ms2130 says about itself (readStatus), or null
+  status: null, // what open-ms213x says about itself (readStatus), or null
   live: null, // what the card sees and sends (readLive of src/status.js), or null
   settings: null, // its settings (readSettings), or null
   hdr: null, // the HDR setting of an MS2131 as last read, for the status lines
@@ -79,7 +79,7 @@ function toolsView() {
   if (!info) return off('Connect a card first.');
   if (info.s) return off("The MS2130S and MS2131S aren't supported here.");
   if (info.firmware === 'rom') return off('The card is in recovery mode: write firmware first.');
-  if (info.firmware !== 'open-ms2130') return off('Needs open-ms2130 on the card. This card runs the stock firmware.');
+  if (info.firmware !== 'open-ms2130') return off('Needs open-ms213x on the card. This card runs the stock firmware.');
   if (!state.status) return off("The firmware on the card didn't answer. It may be from before this feature.");
   const lines = state.live && statusLines(state.live);
   const set = state.settings;
@@ -193,7 +193,7 @@ async function adopt(card, sameCard) {
   }
   log(`Connected: ${describe(card.info)}`);
   if (card.info.firmware === 'open-ms2130') {
-    // Status pages are read-only and only open-ms2130 has them. Without an answer the card is
+    // Status pages are read-only and only open-ms213x has them. Without an answer the card is
     // simply treated as one that cannot restart by itself.
     try {
       state.status = await queueRead(() => readStatus(card.transport));
@@ -579,7 +579,7 @@ async function permitted() {
 /**
  * Let the card restart and look for it again. ask = () => startImage(...) or restartCard(...).
  * Returns { outcome, why? }: 'not' (it was not asked or did not agree: nothing happened),
- * 'stayed', 'back' (connected again, runs open-ms2130), 'none', 'rom'.
+ * 'stayed', 'back' (connected again, runs open-ms213x), 'none', 'rom'.
  */
 async function restartAndFind(ask) {
   const device = state.device;

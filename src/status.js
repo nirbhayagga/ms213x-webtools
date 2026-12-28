@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// What a running open-ms2130 says about its input and output, and its ordinary settings: the part
-// of tools/open_ms2130_ctl.c of open-ms2130 that needs no command line (read_status, print_status,
+// What a running open-ms213x says about its input and output, and its ordinary settings: the part
+// of tools/open_ms2130_ctl.c of open-ms213x that needs no command line (read_status, print_status,
 // config_op, latency_cmd, setting_cmd, jack_level_cmd). The layouts are those of
 // docs/registers.md there, "USB HID Vendor Protocol": the 0xA1 status pages and op 0xA2.
 //

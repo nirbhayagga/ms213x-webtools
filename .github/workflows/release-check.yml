@@ -1,6 +1,6 @@
 name: Release check
 
-# Once a day: does the site still offer the newest open-ms2130 release? If not, asks Cloudflare
+# Once a day: does the site still offer the newest open-ms213x release? If not, asks Cloudflare
 # Pages for a new build through a deploy hook, an address that can only start a build of this
 # site (README, "Publishing"). Holds no Cloudflare token. Without the hook, as in a fork, it
 # only reports.

@@ -77,7 +77,7 @@ function text(id, t) {
 }
 
 const RUNS = {
-  'open-ms2130': 'open-ms2130',
+  'open-ms2130': 'open-ms213x',
   stock: 'Stock firmware (what the card came with)',
   rom: 'None. The card is in recovery mode.',
 };

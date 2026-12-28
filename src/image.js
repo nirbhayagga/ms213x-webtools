@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// Firmware image checks, ported from tools/open_ms2130_flash.c of open-ms2130
+// Firmware image checks, ported from tools/open_ms2130_flash.c of open-ms213x
 // (image_len, image_pid, load_image, check_target). Pure functions, no I/O.
 
 import { VID, HEADER_LEN, FLASH_LEN, S_IMAGE_LEN, BUF_LEN, boardByPid, Refused } from './protocol.js';

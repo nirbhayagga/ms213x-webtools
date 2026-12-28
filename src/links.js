@@ -6,9 +6,9 @@
 // GitHub's list of a release's files with their checksums, to check a downloaded release image.
 
 export const LINKS = Object.freeze({
-  firmware: 'https://github.com/columna1/open-ms2130',
-  releases: 'https://github.com/columna1/open-ms2130/releases',
-  releaseApi: 'https://api.github.com/repos/columna1/open-ms2130/releases',
+  firmware: 'https://github.com/columna1/open-ms213x',
+  releases: 'https://github.com/columna1/open-ms213x/releases',
+  releaseApi: 'https://api.github.com/repos/columna1/open-ms213x/releases',
   // PROJECT LINK: the repository of this page. Not set yet: the footer says so while this is null.
   project: 'https://github.com/nirbhayagga/ms213x-webtools',
 });

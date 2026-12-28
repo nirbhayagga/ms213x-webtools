@@ -11,7 +11,7 @@
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self'; form-action 'none'; base-uri 'none'">
 <title>ms213x web tools</title>
-<meta name="description" content="Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, see its status and change its settings, right from a Chromium browser. Nothing to install, nothing uploaded.">
+<meta name="description" content="Write open-ms213x firmware to an MS2130 or MS2131 HDMI capture card, see its status and change its settings, right from a Chromium browser. Nothing to install, nothing uploaded.">
 <link rel="canonical" href="https://ms213x-webtools.pages.dev/">
 <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
@@ -35,10 +35,10 @@
 <main>
   <header class="top">
     <h1>ms213x web tools</h1>
-    <p class="unofficial">Unofficial tools for capture cards that run the <a id="link-firmware-top">open-ms2130</a> firmware.
+    <p class="unofficial">Unofficial tools for capture cards that run the <a id="link-firmware-top">open-ms213x</a> firmware.
       Not part of that project.</p>
-    <p class="lead">Write open-ms2130 firmware to an MS2130 or MS2131 HDMI capture card, right from this browser. On a
-      card that already runs open-ms2130, it also shows the card's status and changes its settings.
+    <p class="lead">Write open-ms213x firmware to an MS2130 or MS2131 HDMI capture card, right from this browser. On a
+      card that already runs open-ms213x, it also shows the card's status and changes its settings.
       Nothing is uploaded: firmware files and backups stay on this computer.</p>
   </header>
 
@@ -180,7 +180,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <legend>Get the firmware from</legend>
         <label class="source"><input type="radio" name="source" id="src-file" checked>
           <span><strong>A file on this computer</strong>
-            <span class="hint">A <code>.bin</code> from the <a id="link-releases-pick">open-ms2130 releases
+            <span class="hint">A <code>.bin</code> from the <a id="link-releases-pick">open-ms213x releases
               page</a>, or a backup you want to restore.</span></span></label>
         <!-- Both are off until firmware/index.json next to the page offers them (src/hosted.js) -->
         <label id="label-release" class="source is-off"><input type="radio" name="source" id="src-release" disabled>
@@ -312,7 +312,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
     </div>
   </section>
 
-  <!-- Not steps: what a card that runs open-ms2130 says about itself, and its ordinary settings
+  <!-- Not steps: what a card that runs open-ms213x says about itself, and its ordinary settings
        (src/status.js). Both are closed until asked for, and the card is only read while one is open.
        Nothing here writes firmware. -->
   <details id="tools" class="tool is-off">
@@ -447,12 +447,12 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
     <p>For MacroSilicon MS2130 and MS2131 capture cards. The page runs entirely in this browser and sends
       nothing anywhere. For "Latest release" it asks GitHub for the release's checksums.</p>
     <ul class="links">
-      <li>Firmware project: <a id="link-firmware">open-ms2130</a></li>
-      <li>Firmware files: <a id="link-releases">open-ms2130 releases</a></li>
+      <li>Firmware project: <a id="link-firmware">open-ms213x</a></li>
+      <li>Firmware files: <a id="link-releases">open-ms213x releases</a></li>
       <li>This page's source: <a id="link-project" hidden>repository</a>
         <span id="project-unset" class="tag">not published yet</span></li>
       <li>Licence: <a href="LICENSE">MIT</a>. No warranty.</li>
-      <li>A separate project: not part of open-ms2130 or endorsed by it, and not affiliated with MacroSilicon.</li>
+      <li>A separate project: not part of open-ms213x or endorsed by it, and not affiliated with MacroSilicon.</li>
     </ul>
   </footer>
 </main>

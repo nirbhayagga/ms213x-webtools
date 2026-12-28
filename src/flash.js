@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // The three operations of the page: backup, verify and flash. Ported from main() and
-// keep_serial() of tools/open_ms2130_flash.c of open-ms2130, for its "HID only" build.
+// keep_serial() of tools/open_ms2130_flash.c of open-ms213x, for its "HID only" build.
 // Pure logic over a transport (see src/protocol.js); nothing here touches the browser.
 //
 // Every operation takes

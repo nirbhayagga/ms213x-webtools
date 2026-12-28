@@ -1,20 +1,20 @@
 # ms213x-webtools
 
-A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change. On a card that already runs open-ms2130 it also shows the card's status and changes its settings. The repository is `ms213x-webtools`.
+A web page that backs up, writes and checks the firmware of MacroSilicon **MS2130** and **MS2131** HDMI capture cards, right from the browser over USB (WebHID). Nothing to install, no driver to change. On a card that already runs open-ms213x it also shows the card's status and changes its settings. The repository is `ms213x-webtools`.
 
 **Open it: <https://ms213x-webtools.pages.dev/>** (Chrome or Edge on a computer; Firefox and Safari have no WebHID).
 
-It's a port of `open-ms2130-flash`, the flash tool of the [open-ms2130](https://github.com/columna1/open-ms2130) firmware, and runs the same checks before it erases anything.
+It's a port of `open-ms2130-flash`, the flash tool of the [open-ms213x](https://github.com/columna1/open-ms213x) firmware, and runs the same checks before it erases anything. The firmware project was called open-ms2130 until 2026-12-28; its tools and the card's USB name keep the old name.
 
-This is a separate project, not part of open-ms2130 and not affiliated with MacroSilicon. I contribute to open-ms2130, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
+This is a separate project, not part of open-ms213x and not affiliated with MacroSilicon. I contribute to open-ms213x, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
 
-> **Status: early.** The page has backed up, compared and written real MS2130 and MS2131 cards, from open-ms2130, from the stock firmware and in recovery mode, in Chromium on Linux, and an MS2131 on Windows 11. Chrome and Edge themselves, macOS and some settings are untried: see [What has been tried](#what-has-been-tried), and start with a spare card if you have one.
+> **Status: early.** The page has backed up, compared and written real MS2130 and MS2131 cards, from open-ms213x, from the stock firmware and in recovery mode, in Chromium on Linux, and an MS2131 on Windows 11. Chrome and Edge themselves, macOS and some settings are untried: see [What has been tried](#what-has-been-tried), and start with a spare card if you have one.
 
 ## What it does
 
 The page has five steps. The current one is highlighted, later ones are locked and say what they're waiting for, finished ones show their result.
 
-1. **Connect**: shows which board the card is and what's on it: open-ms2130 (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
+1. **Connect**: shows which board the card is and what's on it: open-ms213x (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download.
 3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
@@ -24,7 +24,7 @@ The page has five steps. The current one is highlighted, later ones are locked a
 
 ### Status and settings
 
-Below the steps, for a connected card that runs open-ms2130: what `open-ms2130-ctl` shows and sets, as far as it needs no command line. Two sections that open, **both closed at first**, and nothing in them writes firmware. They only exist on open-ms2130: before a card is connected, on stock firmware, in recovery mode (the ROM loader) and on an MS2130S both are greyed, have nothing inside, and say why in their one line ("Needs open-ms2130 on the card. This card runs the stock firmware."). Nothing is sent to such a card for them. **The card is only read while one of them is open**: opening a section reads what it shows, and with both closed the page sends the card nothing for them.
+Below the steps, for a connected card that runs open-ms213x: what `open-ms2130-ctl` shows and sets, as far as it needs no command line. Two sections that open, **both closed at first**, and nothing in them writes firmware. They only exist on open-ms213x: before a card is connected, on stock firmware, in recovery mode (the ROM loader) and on an MS2130S both are greyed, have nothing inside, and say why in their one line ("Needs open-ms213x on the card. This card runs the stock firmware."). Nothing is sent to such a card for them. **The card is only read while one of them is open**: opening a section reads what it shows, and with both closed the page sends the card nothing for them.
 
 - **Card status**, read-only. Closed, it is one line, for example `2560x1440 at 60 Hz in · YUY2 2560x1440 at 30 fps out · USB 3 · Low latency` (or "No signal", "Not streaming", or that nothing was read yet); it is from the last read and does not change while the section is closed. Open, it has four lines: the HDMI input (size and rate), what goes out over USB (format, size, rate, streaming or not), the USB link and the latency mode. "More" has the colour format, on an MS2131 the HDR setting, the memory and USB bus clocks (status protocol 16 / 20 or later) and the build with its status protocol. "Refresh" reads again. "Every 2 seconds" is off until ticked, because a read takes time from a running video; it waits while anything else uses the card, while the section is closed or the tab is hidden, and stops when the card leaves or stops answering.
 - **The rate in "Over USB" is the one the card really sends** while a stream shows the input (status page 8, the output's timing). When that differs from what the capture program asked for, both are shown: "at 30 fps (60 asked for)". Without that page, or without a stream, it is the rate that was asked for.
@@ -43,23 +43,23 @@ Below the steps, for a connected card that runs open-ms2130: what `open-ms2130-c
 - A value from firmware newer than the page (a clock, a size, a format) is shown as its number ("value 5"), never as something else. The page knows the values up to status protocol 21.
 - With status protocol 21, a 2560x1440 YUY2 stream at 60 or 50 fps raises the clocks by itself while it runs, in every latency setting: the "Clocks" line then says 273 MHz and, from a 60 Hz source, 309 MHz. That is not Extreme, which goes to 282 and 320 MHz. A status read during such a stream can cost a frame.
 
-The layouts are those of `docs/registers.md` of open-ms2130 ("USB HID Vendor Protocol": status pages `0xA1`, settings op `0xA2`) and of `tools/open_ms2130_ctl.c`. The pages with the flash's unique ID (5, 6 and 10), which is the card's USB serial number, are never read.
+The layouts are those of `docs/registers.md` of open-ms213x ("USB HID Vendor Protocol": status pages `0xA1`, settings op `0xA2`) and of `tools/open_ms2130_ctl.c`. The pages with the flash's unique ID (5, 6 and 10), which is the card's USB serial number, are never read.
 
 Tried on an MS2131 so far (status, latency, first copy, saving); the rest is in [What has been tried](#what-has-been-tried).
 
 ### Starting the new firmware without a replug
 
-An MS2131 that runs open-ms2130 with status protocol 19 or later can restart through the chip's own flash loader, which loads the new image as a replug does. After a verified write the page asks the card to do that when all of these hold, and otherwise ends with the replug message as before:
+An MS2131 that runs open-ms213x with status protocol 19 or later can restart through the chip's own flash loader, which loads the new image as a replug does. After a verified write the page asks the card to do that when all of these hold, and otherwise ends with the replug message as before:
 
-- the connected card is an MS2131 that runs open-ms2130,
+- the connected card is an MS2131 that runs open-ms213x,
 - its status page 4 reports protocol >= 19 and has bit 2 of `d4` set (asked again right before the command),
 - the image that was just written and verified has the 8 bytes `90 FF FF 74 01 F0 80 FE` at image offset `0x30 + 0xF6E3`,
 - "Restart the card when it's done" is ticked (it is by default; when the card or the file cannot do it, the box is off and says why).
 
 The command is HID op `A4 01 'L' 'D'`; the card answers `[A4, 01, result]` and leaves USB once that answer was read. Result 0 means it restarts; 1 to 5 are refusals, each shown as a sentence. Measured with the native tool, the card is back within about 2.2 s. The page then waits up to 10 s:
 
-- **The card is back and the browser still has the permission for it**: the page connects to it without a chooser, checks that it is the same board running open-ms2130 and says "The card restarted and runs the new firmware".
-- **The page sees nothing come back**: "The card should have restarted. Press Connect to check." This is not an error. Browsers keep the permission for a device that reports a serial number, which open-ms2130 does, but that is not confirmed for this card yet.
+- **The card is back and the browser still has the permission for it**: the page connects to it without a chooser, checks that it is the same board running open-ms213x and says "The card restarted and runs the new firmware".
+- **The page sees nothing come back**: "The card should have restarted. Press Connect to check." This is not an error. Browsers keep the permission for a device that reports a serial number, which open-ms213x does, but that is not confirmed for this card yet.
 - **A ROM loader shows up instead**: the chip's loader did not accept the image. The page says so and gives the steps (connect it, choose the board, write again; no replug needed). The ROM loader is a different device to the browser, so it normally only appears after pressing Connect.
 - **The card never leaves USB**: it did not restart; the replug message.
 
@@ -68,10 +68,10 @@ The card panel in step 1 also has a "Restart" button when the card can do it. It
 Checks before anything is erased, the same as the native tool:
 
 - The file is a firmware image: `3C C3` header, the length in the header, the header checksum and the code checksum.
-- The image is for this board. Every open-ms2130 and stock image seen so far contains the USB ID it enumerates with; the page compares it with the card's. An image for another board is refused and nothing is written.
+- The image is for this board. Every open-ms213x and stock image seen so far contains the USB ID it enumerates with; the page compares it with the card's. An image for another board is refused and nothing is written.
 - A card in the ROM loader cannot say which board it is, so you choose it (read the marking on the chip or the card's label). The same choice brings back a card that got the firmware of the other board. The choice never overrules what the image says.
 - **MS2131** cards keep their 8-digit serial number in the flash at `0xFC40`. The page reads it first and writes it back with the new image, also when you restore a backup of another card. Firmware that would overlap it is refused.
-- The card can really be read: firmware that answers with zeros only (open-ms2130 from before its report ID fix, `7083cd8`) is refused, and so is a card whose first bytes do not come back as an image header, which would mean that the reports are framed wrongly.
+- The card can really be read: firmware that answers with zeros only (open-ms213x from before its report ID fix, `7083cd8`) is refused, and so is a card whose first bytes do not come back as an image header, which would mean that the reports are framed wrongly.
 
 **Back up first.** "Write firmware" stays locked until you've backed up the connected card in this session, or ticked "I already have a backup, or I don't need one". The page doesn't back up by itself before each write, because it can't know whether a download really reached your disk. A card in recovery mode has no working firmware to back up, so there the page says so and "Back up" isn't the highlighted button: you tick the box. A backup is still possible; it saves what's left on the card.
 
@@ -79,17 +79,17 @@ Checks before anything is erased, the same as the native tool:
 
 - **Chrome, Edge and other Chromium browsers on a computer only.** Firefox and Safari have no WebHID; the page says so.
 - **HTTPS or `http://localhost` only.** WebHID doesn't work on a page opened as a file (`file://`).
-- **Slow protocol only.** A browser can send HID feature reports and nothing else, so the page uses the HID protocol of the ROM (6 bytes per write report, 8 per read) for every card. The fast whole-page protocol of open-ms2130 needs vendor requests, which only the native tool on Linux and macOS has. Measured with the native tool on the same path (Windows 11, HID class driver), 62 KiB image:
+- **Slow protocol only.** A browser can send HID feature reports and nothing else, so the page uses the HID protocol of the ROM (6 bytes per write report, 8 per read) for every card. The fast whole-page protocol of open-ms213x needs vendor requests, which only the native tool on Linux and macOS has. Measured with the native tool on the same path (Windows 11, HID class driver), 62 KiB image:
 
   | On the card | Write | Read back |
   |---|---|---|
-  | open-ms2130 | 10 s | 15 s |
+  | open-ms213x | 10 s | 15 s |
   | ROM loader (`534d:2130`) | 16 s | 22 s |
   | stock firmware | 37 s | 55 s |
 
 - **MS2130 and MS2131 only.** An MS2130S (`345f:2132`) or MS2131S (`345f:2133`), or their ROM loader (`345f:0001`), is recognised and refused with a message; use the native tool for them.
 - **"Latest release" and "Tested main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
-- **The restart without a replug needs open-ms2130 from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
+- **The restart without a replug needs open-ms213x from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.
 - **Status and settings while a capture runs** is what they are for, so OBS may stay open for those. But a second program that talks to the card's HID interface at the same moment (llmon, `open-ms2130-ctl`) can take the page's answer or get the page's: a line may then be wrong until the next refresh, and a setting may be reported as not taken. The page cannot see or prevent that.
 
@@ -131,7 +131,7 @@ A browser cannot read the release files from GitHub directly, and main builds ne
 
 Either section may be missing. `path` is relative to `firmware/`. `"pinned": true` in `main` marks a build chosen by hand (below).
 
-**The tested main build.** Releases of open-ms2130 can be weeks apart, and some things the page does need firmware newer than the last one: the restart without a replug needs firmware from after v0.3.0. So next to the latest release the page offers one build of open-ms2130's main branch that I have run on my own MS2131 and MS2130 cards. It is the unchanged output of open-ms2130's CI for that commit, kept in `pinned/` with its checksums, and the page names the commit and its date. It is not an official release and not the newest main: I update it by hand, with `scripts/pin-main.mjs`, after a newer build has run on the cards. Once a release is as new as the pinned build, the page stops offering it.
+**The tested main build.** Releases of open-ms213x can be weeks apart, and some things the page does need firmware newer than the last one: the restart without a replug needs firmware from after v0.3.0. So next to the latest release the page offers one build of open-ms213x's main branch that I have run on my own MS2131 and MS2130 cards. It is the unchanged output of open-ms213x's CI for that commit, kept in `pinned/` with its checksums, and the page names the commit and its date. It is not an official release and not the newest main: I update it by hand, with `scripts/pin-main.mjs`, after a newer build has run on the cards. Once a release is as new as the pinned build, the page stops offering it.
 
 **What the page does.** On load it reads the index. Without one, or with one it cannot use, both choices stay off and say "not available here". With one, each choice shows its version. When you pick one, the page downloads the image for the connected board (for a card in recovery mode: the board you chose), and checks it:
 
@@ -177,10 +177,10 @@ On real cards, with ungoogled Chromium 149 on Linux:
 
 | | MS2131 | MS2130 |
 |---|---|---|
-| Connect and identify, open-ms2130 and stock firmware | yes | yes |
+| Connect and identify, open-ms213x and stock firmware | yes | yes |
 | Backup, byte for byte the native tool's | yes | yes |
 | Compare with the card: a match, a mismatch, a file for the other board refused | yes | yes |
-| Write onto open-ms2130, then the restart without a replug | yes (write 11.1 s, read back 17.2 s) | yes (write 12.8 s, read back 18.7 s) |
+| Write onto open-ms213x, then the restart without a replug | yes (write 11.1 s, read back 17.2 s) | yes (write 12.8 s, read back 18.7 s) |
 | The "Restart" button; the page reconnects by itself | yes | yes |
 | Write from the stock firmware | yes | no |
 | Write in recovery mode (ROM loader) | yes | no |
@@ -188,7 +188,7 @@ On real cards, with ungoogled Chromium 149 on Linux:
 | Settings: latency, first copy, "Save as default" | yes | no |
 | Settings: picture shape, HDR, jack level | no | no |
 
-On Windows 11, with ungoogled Chromium and an MS2131 that runs open-ms2130: connect, backup, the settings section, and a write of the tested main build with the restart after it. Nothing else has been tried on Windows, and no MS2130 there.
+On Windows 11, with ungoogled Chromium and an MS2131 that runs open-ms213x: connect, backup, the settings section, and a write of the tested main build with the restart after it. Nothing else has been tried on Windows, and no MS2130 there.
 
 Not tried at all: Google Chrome and Edge themselves (the page uses nothing they lack), macOS, and status and settings while a capture runs.
 
@@ -206,8 +206,8 @@ The protocol and every check also run against simulated cards in the [tests](#te
 | `unsupported` | a browser without WebHID |
 | `insecure` | a page that is not served over HTTPS or from localhost |
 | `open-failed` | the browser could not open the card, with the Linux permission help |
-| `connected-open` | an MS2131 that runs open-ms2130 and can restart by itself |
-| `connected-open-old` | open-ms2130 from before the restart feature |
+| `connected-open` | an MS2131 that runs open-ms213x and can restart by itself |
+| `connected-open-old` | open-ms213x from before the restart feature |
 | `connected-stock` | an MS2131 with the stock firmware |
 | `connected-rom` | a card with no firmware (ROM loader), board not chosen yet |
 | `connected-s` | an MS2130S, which the page refuses |
@@ -244,7 +244,7 @@ The protocol and every check also run against simulated cards in the [tests](#te
 | `status-failed` | the card did not answer when its status was read |
 | `settings-open` | "Settings" opened: one row each, with what the card starts with |
 | `settings-extreme` | latency set to Extreme, before the card was restarted for its memory test |
-| `settings-old-firmware` | older open-ms2130: Extreme cannot be chosen, and a setting it lacks is off with the reason |
+| `settings-old-firmware` | older open-ms213x: Extreme cannot be chosen, and a setting it lacks is off with the reason |
 | `settings-no-store` | a card whose flash is too small to save settings |
 | `setting-changing` | a setting is being changed: everything waits |
 | `setting-saved` | a setting was saved as the card's default |
@@ -258,11 +258,11 @@ No hardware and no packages needed, only Node.js (tried with version 22):
 node --test
 ```
 
-The tests run the real modules against simulated cards (`tests/sim.js`, after `tests/flash_tool_test.c` of open-ms2130): a flash array behind the HID ops, with a stand-in for WebHID's `HIDDevice` in front that refuses every report that does not fit the card's report descriptor, as a HID class driver does. There are cards with open-ms2130 (report ID 1), with stock firmware and in the ROM loader (no report ID), an MS2131 with a serial number, a cable that is pulled in the middle of a write, an erase that takes its time and firmware that answers with zeros. `tests/app.test.js` clicks through the page's script with a stand-in for the DOM.
+The tests run the real modules against simulated cards (`tests/sim.js`, after `tests/flash_tool_test.c` of open-ms213x): a flash array behind the HID ops, with a stand-in for WebHID's `HIDDevice` in front that refuses every report that does not fit the card's report descriptor, as a HID class driver does. There are cards with open-ms213x (report ID 1), with stock firmware and in the ROM loader (no report ID), an MS2131 with a serial number, a cable that is pulled in the middle of a write, an erase that takes its time and firmware that answers with zeros. `tests/app.test.js` clicks through the page's script with a stand-in for the DOM.
 
-For status and settings, the simulated open-ms2130 card answers the status pages and the settings op as its status protocol (18, 19, 20 and 21, whose 2560x1440 stream at 60 fps runs at clocks that 20 does not have) and its board have them; stock firmware and the ROM loader answer none of it. It writes down every settings report and every status page that was asked for, and counts reports that arrive while the answer of the one before is still unread, which is what two users of the card at once look like. `tests/status.test.js` covers `src/status.js` on its own: every line, values without a name, and that nothing is sent to a card that cannot have it. `tests/status-page.test.js` runs the page: what the section shows for each kind of card, that nothing is read while both sections are closed or during a backup, compare, write or restart, a read in flight when one of those starts, the slow refresh, and each setting with a change that is turned down, a save that fails and a report that does not get through.
+For status and settings, the simulated open-ms213x card answers the status pages and the settings op as its status protocol (18, 19, 20 and 21, whose 2560x1440 stream at 60 fps runs at clocks that 20 does not have) and its board have them; stock firmware and the ROM loader answer none of it. It writes down every settings report and every status page that was asked for, and counts reports that arrive while the answer of the one before is still unread, which is what two users of the card at once look like. `tests/status.test.js` covers `src/status.js` on its own: every line, values without a name, and that nothing is sent to a card that cannot have it. `tests/status-page.test.js` runs the page: what the section shows for each kind of card, that nothing is read while both sections are closed or during a backup, compare, write or restart, a read in flight when one of those starts, the slow refresh, and each setting with a change that is turned down, a save that fails and a report that does not get through.
 
-For the restart, the simulated open-ms2130 card answers status pages (protocol 18 or 19, restart bit set or not) and the restart command with each result code, leaves USB once its answer was read, and comes back as firmware, as the ROM loader, or never. `SimHid` in `tests/sim.js` stands in for `navigator.hid`: `getDevices()`, the chooser and the `connect` / `disconnect` events, with the permission for the returning card kept or lost. `tests/reload.test.js` covers every branch, and that the command is never sent when a condition fails; `tests/app-reload.test.js` runs the whole page through them (one part of it waits the real 10 s); `tests/demo.test.js` renders every demo state and holds the demo to not reaching a device; `tests/ui.test.js` checks what the steps show after a failed write, after a checked one, and for a card in recovery mode.
+For the restart, the simulated open-ms213x card answers status pages (protocol 18 or 19, restart bit set or not) and the restart command with each result code, leaves USB once its answer was read, and comes back as firmware, as the ROM loader, or never. `SimHid` in `tests/sim.js` stands in for `navigator.hid`: `getDevices()`, the chooser and the `connect` / `disconnect` events, with the permission for the returning card kept or lost. `tests/reload.test.js` covers every branch, and that the command is never sent when a condition fails; `tests/app-reload.test.js` runs the whole page through them (one part of it waits the real 10 s); `tests/demo.test.js` renders every demo state and holds the demo to not reaching a device; `tests/ui.test.js` checks what the steps show after a failed write, after a checked one, and for a card in recovery mode.
 
 `tests/hosted.test.js` covers the hosted images with a stand-in for `fetch()`: no index, a broken one, a download that does not match, GitHub not answering, an image for the wrong board. `tests/fetch-firmware.test.js` covers the parts of the script that need no network. No test makes a real request.
 
@@ -313,7 +313,7 @@ Use a spare card if you can, and have the native `open-ms2130-flash` within reac
 
 #### Status and settings
 
-With a card that runs open-ms2130, and `open-ms2130-ctl` next to the page (not at the same moment):
+With a card that runs open-ms213x, and `open-ms2130-ctl` next to the page (not at the same moment):
 
 1. Connect and open "Card status" and its "More". Every line should say what `open-ms2130-ctl status` says: input, output, USB link, latency, clocks, build. Change the source's mode, start and stop a capture, pull the HDMI cable, and press "Refresh" each time.
 2. Tick "Every 2 seconds" with a capture running in OBS. The lines should follow, the capture should not stutter visibly, and a backup started meanwhile should come out byte for byte as before (compare it with the native tool's).
@@ -324,4 +324,4 @@ With a card that runs open-ms2130, and `open-ms2130-ctl` next to the page (not a
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The protocol logic is ported from open-ms2130 (MIT). HID protocol facts go back to [ms213x_flash](https://github.com/steve-m/ms213x_flash); no code was taken from it.
+MIT, see [LICENSE](LICENSE). The protocol logic is ported from open-ms213x (MIT). HID protocol facts go back to [ms213x_flash](https://github.com/steve-m/ms213x_flash); no code was taken from it.

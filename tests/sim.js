@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// Simulated cards for the tests, after tests/flash_tool_test.c of open-ms2130: a flash array,
+// Simulated cards for the tests, after tests/flash_tool_test.c of open-ms213x: a flash array,
 // the HID ops of the slow protocol, and in front of it a HIDDevice as WebHID gives one, which
 // plays the HID class driver (a report must fit the card's report descriptor).
 
@@ -17,13 +17,13 @@ function domError(name, message) {
 
 /**
  * kind:
- *   'open'   open-ms2130: report ID 1, keeps the MS2131 serial number over an erase
+ *   'open'   open-ms213x: report ID 1, keeps the MS2131 serial number over an erase
  *   'stock'  stock firmware of the MS2130 / MS2131: no report ID, an erase takes the serial too
- *   'old'    open-ms2130 from before the report ID fix: declares ID 1, answers zeros
+ *   'old'    open-ms213x from before the report ID fix: declares ID 1, answers zeros
  * A card whose flash has no header page starts as the ROM loader 534d:2130 (no report ID)
  * after replug(), whatever kind it is.
  *
- * open-ms2130 also answers status pages (A1) and, from status protocol 19 on an MS2131, the
+ * open-ms213x also answers status pages (A1) and, from status protocol 19 on an MS2131, the
  * restart through the ROM's flash loader (A4 go 'L' 'D', hid_handle_reload in src/usb_hid.c):
  *   proto         the status protocol version it reports (page 4 d0)
  *   reload        page 4 d4 bit 2, "this build can restart"; default: on an MS2130 and an MS2131
@@ -33,7 +33,7 @@ function domError(name, message) {
  *                 accept the image), 'never' (off USB for good), 'stays' (it does not leave)
  * A card on a SimHid leaves and comes back there; without one it just stops answering.
  *
- * open-ms2130 also answers the status pages of the status panel and the settings op (A2 key set
+ * open-ms213x also answers the status pages of the status panel and the settings op (A2 key set
  * val -> [A2, key, value, known, result], hid_handle_config in src/usb_hid.c), as far as its
  * status protocol and its board have them. Stock firmware and the ROM loader answer none of it.
  *   signal      what is on HDMI IN: null = nothing, else { w, h, hz, colour, rgbFull, bits,
@@ -248,7 +248,7 @@ export class SimCard {
     if (live === 0x08) this.resp[3] = this.codec ? 1 : 0;
   }
 
-  /** The ops only open-ms2130 has: status pages, settings and the restart */
+  /** The ops only open-ms213x has: status pages, settings and the restart */
   #openOp(d) {
     if (d[0] === 0xa1) {
       this.statusReads++;

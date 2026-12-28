@@ -7,7 +7,7 @@
 //
 //   node scripts/fetch-firmware.mjs [--out DIR]
 //
-// Latest release: the two board images of the newest open-ms2130 release. Each is checked
+// Latest release: the two board images of the newest open-ms213x release. Each is checked
 // against the checksum the GitHub API lists for it, against the release's SHA256SUMS, and with
 // the page's own image checks (a valid image, and for the board its name says). Any failure
 // ends the script with an error and leaves firmware/ as it was.
@@ -15,7 +15,7 @@
 // Latest main build: only with GITHUB_TOKEN set, because GitHub wants a login for artifacts. The
 // artifact "open-ms2130-firmware" of the newest successful CI run on main; its zip holds
 // open_ms2130.bin, open_ms2131.bin and SHA256SUMS (the "Collect the firmware" step of
-// open-ms2130's .github/workflows/ci.yml). `unzip` is needed. If this part fails, the script
+// open-ms213x's .github/workflows/ci.yml). `unzip` is needed. If this part fails, the script
 // says why and goes on without a main build.
 //
 // Tested main build: without a main build from CI, the build in pinned/ (scripts/pin-main.mjs),
@@ -32,7 +32,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadImage } from '../src/image.js';
 import { boardByPid } from '../src/protocol.js';
 
-export const REPO = 'columna1/open-ms2130';
+export const REPO = 'columna1/open-ms213x';
 export const API = `https://api.github.com/repos/${REPO}`;
 export const ARTIFACT = 'open-ms2130-firmware';
 export const WORKFLOW = 'ci.yml';

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 //
-// Pins one build of open-ms2130's main branch: the page then offers it as "Tested main build"
+// Pins one build of open-ms213x's main branch: the page then offers it as "Tested main build"
 // next to the latest release (scripts/fetch-firmware.mjs reads pinned/). Run by hand, after the
 // build has run on real cards; the result is committed.
 //
-//   gh run download RUN -R columna1/open-ms2130 -n open-ms2130-firmware -D DIR
+//   gh run download RUN -R columna1/open-ms213x -n open-ms2130-firmware -D DIR
 //   node scripts/pin-main.mjs --from DIR --commit SHA --date 2026-12-27T02:02:28Z
 //
-// DIR holds what open-ms2130's CI publishes for a run on main: open_ms2130.bin, open_ms2131.bin
+// DIR holds what open-ms213x's CI publishes for a run on main: open_ms2130.bin, open_ms2131.bin
 // and SHA256SUMS. Each image is checked against SHA256SUMS and with the page's own image checks
 // (a valid image, and for the board its name says). Any failure leaves pinned/ as it was.
 // Node 20 or later, no packages, no network.

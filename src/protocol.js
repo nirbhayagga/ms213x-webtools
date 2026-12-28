@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // The slow HID protocol of the MS2130 / MS2131, ported from tools/open_ms2130_flash.c of
-// open-ms2130 (hid_setup, hid_check, hid_read, hid_wait_erased, hid_write).
+// open-ms213x (hid_setup, hid_check, hid_read, hid_wait_erased, hid_write).
 //
 // Nothing here knows about the browser. A transport is any object with
 //   set(cmd, timeoutMs)   send one 8-byte feature report (Uint8Array of 8), rejects on error
@@ -128,7 +128,7 @@ export class SlowProtocol {
     }
     if (v.some((b) => b !== 0)) return v;
     throw new Refused(
-      'REFUSED: the card answers with zeros only. Nothing was written. open-ms2130 from before the ' +
+      'REFUSED: the card answers with zeros only. Nothing was written. open-ms213x from before the ' +
         "report ID fix (7083cd8) can't be read or written through the browser's HID access: update it " +
         'once with open-ms2130-flash on Linux or macOS.',
     );

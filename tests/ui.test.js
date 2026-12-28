@@ -124,8 +124,8 @@ test('card status and settings: two sections that open', () => {
   }
   assert.ok(!/(tools|settings|live-more)'\)\.open/.test(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8')), 'rendering opens and closes neither');
   // no card, and cards that have neither: one line each, nothing inside
-  for (const [name, line] of [['start', 'Connect a card first.'], ['connected-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'],
-    ['status-stock', 'Needs open-ms2130 on the card. This card runs the stock firmware.'], ['connected-rom', 'The card is in recovery mode: write firmware first.'], ['status-recovery', 'The card is in recovery mode: write firmware first.'],
+  for (const [name, line] of [['start', 'Connect a card first.'], ['connected-stock', 'Needs open-ms213x on the card. This card runs the stock firmware.'],
+    ['status-stock', 'Needs open-ms213x on the card. This card runs the stock firmware.'], ['connected-rom', 'The card is in recovery mode: write firmware first.'], ['status-recovery', 'The card is in recovery mode: write firmware first.'],
     ['connected-s', "The MS2130S and MS2131S aren't supported here."]]) {
     render(view(name));
     assert.equal($('tools-status').textContent, line, name);
@@ -146,8 +146,8 @@ test('card status and settings: two sections that open', () => {
   assert.match(page.html, /<title>ms213x web tools<\/title>/);
   assert.match(page.html, /<h1>ms213x web tools<\/h1>/);
   // right under the name, not only in the footer: whose page this is not
-  assert.match(page.html, /<h1>ms213x web tools<\/h1>\s*<p class="unofficial">Unofficial tools[^<]*<a id="link-firmware-top">open-ms2130<\/a> firmware\.\s*Not part of that project\.<\/p>/);
-  assert.match(page.html, /not part of open-ms2130 or endorsed by it/);
+  assert.match(page.html, /<h1>ms213x web tools<\/h1>\s*<p class="unofficial">Unofficial tools[^<]*<a id="link-firmware-top">open-ms213x<\/a> firmware\.\s*Not part of that project\.<\/p>/);
+  assert.match(page.html, /not part of open-ms213x or endorsed by it/);
   assert.doesNotMatch(page.html, /open-ms2130 web tools/);
   assert.ok(!/web flasher/i.test(page.html));
   render(view('status-unread'));

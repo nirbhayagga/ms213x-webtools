@@ -7,10 +7,10 @@
 
 import { $, render, progress, elapsed, log, lastResult, setup } from './ui.js';
 
-const OPEN = { text: 'MS2131, running open-ms2130', board: 'MS2131', firmware: 'open-ms2130', s: false,
+const OPEN = { text: 'MS2131, running open-ms213x', board: 'MS2131', firmware: 'open-ms2130', s: false,
   build: { id: '6bff1cea', count: 412, dirty: false }, canRestart: true };
 const OPEN_OLD = { ...OPEN, build: { id: '1f3a9c20', count: 371, dirty: false }, canRestart: false };
-const OPEN_2130 = { ...OPEN, text: 'MS2130, running open-ms2130', board: 'MS2130' };
+const OPEN_2130 = { ...OPEN, text: 'MS2130, running open-ms213x', board: 'MS2130' };
 const STOCK = { text: 'MS2131, running the stock firmware', board: 'MS2131', firmware: 'stock', s: false, build: null, canRestart: false };
 const ROM = { text: 'ROM loader (MS2130 or MS2131, it cannot tell which)', board: null, firmware: 'rom', s: false, build: null, canRestart: false };
 const S = { text: 'MS2130S, running the stock firmware', board: 'MS2130S', firmware: 'stock', s: true, build: null, canRestart: false };
@@ -24,7 +24,7 @@ const IMAGE_2130 = { name: 'open-ms2130-ms2130.bin', text: 'open-ms2130-ms2130.b
 const TIMES = 'Write 11.1 s, read 17.2 s.';
 
 const CAN = { can: true, want: true, why: null };
-const NO_STOCK = { can: false, want: true, why: 'Only a card that runs open-ms2130 can restart by itself.' };
+const NO_STOCK = { can: false, want: true, why: 'Only a card that runs open-ms213x can restart by itself.' };
 
 // "Card status" and "Settings". The texts are what src/status.js makes for such a card
 // (tests/status-page.test.js compares them).
@@ -58,7 +58,7 @@ function toolsFor(card) {
   if (!card) return off('Connect a card first.');
   if (card.s) return off("The MS2130S and MS2131S aren't supported here.");
   if (card.firmware === 'rom') return off('The card is in recovery mode: write firmware first.');
-  if (card.firmware !== 'open-ms2130') return off('Needs open-ms2130 on the card. This card runs the stock firmware.');
+  if (card.firmware !== 'open-ms2130') return off('Needs open-ms213x on the card. This card runs the stock firmware.');
   return TOOLS;
 }
 
@@ -102,8 +102,8 @@ export const STATES = {
       'Failed to open the device.)' } }),
     after: () => { $('linux-help').open = true; },
   },
-  'connected-open': { about: 'an MS2131 that runs open-ms2130 and can restart by itself', view: view({ card: OPEN }) },
-  'connected-open-old': { about: 'open-ms2130 from before the restart feature', view: view({ card: OPEN_OLD }) },
+  'connected-open': { about: 'an MS2131 that runs open-ms213x and can restart by itself', view: view({ card: OPEN }) },
+  'connected-open-old': { about: 'open-ms213x from before the restart feature', view: view({ card: OPEN_OLD }) },
   'connected-stock': { about: 'an MS2131 with the stock firmware', view: view({ card: STOCK }) },
   'connected-rom': { about: 'a card with no firmware (ROM loader), board not chosen yet', view: view({ card: ROM }) },
   'connected-s': { about: 'an MS2130S, which the page refuses', view: view({ card: S }) },
@@ -261,7 +261,7 @@ export const STATES = {
     open: ['settings'],
   },
   'settings-old-firmware': {
-    about: 'older open-ms2130: Extreme cannot be chosen, and a setting it lacks is off with the reason',
+    about: 'older open-ms213x: Extreme cannot be chosen, and a setting it lacks is off with the reason',
     view: view({ card: OPEN_OLD, tools: { ...TOOLS, settingsSummary: '3 settings, all as the card starts',
       live: { ...LIVE, clocks: null, firmware: 'Build 1f3a9c20, commit 371, status protocol 14' },
       settings: { ...SETTINGS, latency: { ...SETTINGS.latency, extremeWhy: 'Extreme needs newer firmware on the card.' },
