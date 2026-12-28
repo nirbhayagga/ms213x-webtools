@@ -258,6 +258,8 @@ test('a pulled cable leaves no header, and the ROM loader takes the image afterw
       return true;
     });
     assert.equal(card.writes, 100);
+    assert.equal(card.programmed[0], SERIAL_ADDR >> 8, "the serial's page first");
+    assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], new Array(8).fill(4));
     assert.ok(card.flash.subarray(0, 256).every((b) => b === 0xff), 'no header page');
     assert.ok(!card.programmed.includes(0));
 
@@ -280,10 +282,10 @@ test('a pulled cable leaves no header, and the ROM loader takes the image afterw
     assert.equal(card.programmed.at(-1), 0);
     assert.equal(card.badReports, 0);
     assert.equal((await run(verify, card, image, { forced: MS2131 })).ok, true);
-    // open-ms2130 kept the serial through its erase, so the second run found and kept it. The
-    // stock firmware erased it with the rest: only the user's backup file still has it.
+    // The serial's page was written first, so the break left it in the flash, also under the stock
+    // firmware, whose erase takes it: the second run found and kept it.
     const serial = [...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)];
-    assert.deepEqual(serial, new Array(8).fill(kind === 'open' ? 4 : 0xff));
+    assert.deepEqual(serial, new Array(8).fill(4));
 
     card.replug();
     assert.equal((await connect(card)).info.board, MS2131);

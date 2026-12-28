@@ -169,9 +169,17 @@ export class SlowProtocol {
   /**
    * Erase everything, then write img[0..len). The header page goes last, so that a replug after
    * a break starts the ROM loader and not half an image. Blank pages are left as erased.
+   * first = a page to write before all others: the one with an MS2131's serial number, which the
+   * erase took and which is in no file. Written first, a break after it costs nothing.
    */
-  async write(img, len) {
+  async write(img, len, first = null) {
     const pages = Math.ceil(len / PAGE);
+    const order = [];
+    for (let n = 1; n <= pages; n++) order.push(n % pages);
+    if (first !== null && first > 0 && first < pages) {
+      order.splice(order.indexOf(first), 1);
+      order.unshift(first);
+    }
     try {
       await this.t.set(cmd(0xfe), ERASE_TIMEOUT);
     } catch (e) {
@@ -179,7 +187,7 @@ export class SlowProtocol {
     }
     await this.waitErased();
     for (let n = 1; n <= pages; n++) {
-      const p = n % pages;
+      const p = order[n - 1];
       if (!pageBlank(img, p * PAGE)) {
         try {
           await this.#pageCmd(0xf8, p);

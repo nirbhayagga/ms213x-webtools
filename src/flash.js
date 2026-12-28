@@ -118,7 +118,7 @@ export async function verify(transport, card, fileBytes, opts = {}) {
 }
 
 /**
- * Check, erase, write with the header page last, read back and compare.
+ * Check, erase, write (an MS2131's serial number first, the header page last), read back and compare.
  * Returns { ok, message, keptSerial, writeSeconds, readSeconds, ... } once the flash was read
  * back; ok = false means it was written but does not match.
  * A FlashError with .afterErase = true means the write itself broke off: the card may have no
@@ -138,7 +138,7 @@ export async function flash(transport, card, fileBytes, opts = {}) {
 
   const t0 = now();
   try {
-    await proto.write(img.d, img.len);
+    await proto.write(img.d, img.len, keptSerial ? Math.floor(SERIAL_ADDR / PAGE) : null);
   } catch (e) {
     const err = new FlashError(
       `${e.message}\nThe card may have no valid image now. Leave it plugged in and try again.`,
