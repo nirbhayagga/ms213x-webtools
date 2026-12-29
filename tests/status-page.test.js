@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { SimCard, SimHid, makeImage, SERIAL_ADDR } from './sim.js';
 import { makePage } from './page.js';
 import { identify, WebHidTransport } from '../src/webhid.js';
-import { readLive, statusLines } from '../src/status.js';
+import { jackLevel, readLive, statusLines } from '../src/status.js';
 
 const IMAGE = makeImage(0x2131, { withCatch: true, seed: 5 });
 const NAMES = ['latency', 'pillarbox', 'firstcopy', 'hdr', 'jack'];
@@ -325,6 +325,19 @@ test('status and settings on simulated cards', async () => {
     assert.equal($('now-jack').textContent, 'Muted');
     assert.equal($('set-jack').value, '-74');
     assert.equal($('saved-jack').textContent, 'Card starts with -20 dB');
+    // the typed field next to it: empty while muted, sets the same value, refuses what is no whole dB in range
+    const type = (text) => { $('num-jack').value = text; return $('num-jack').fire('change'); };
+    assert.equal($('num-jack').value, '');
+    await type('-12');
+    assert.equal(card.cfg[0x08], jackLevel(-12));
+    assert.equal($('now-jack').textContent, '-12 dB');
+    assert.equal($('set-jack').value, '-12');
+    assert.equal($('num-jack').value, '-12');
+    for (const bad of ['7', '-74', '1.5', 'loud', '']) {
+      await type(bad);
+      assert.equal(card.cfg[0x08], jackLevel(-12), bad);
+      assert.equal($('num-jack').value, '-12', bad);
+    }
 
     // ---- Extreme: only after the warning ----
     agree = false;

@@ -775,6 +775,14 @@ function start() {
     $(`set-${name}`).addEventListener('change', () => onSetting(name));
     $(`save-${name}`).addEventListener('click', () => onSave(name));
   }
+  $('num-jack').addEventListener('change', () => {
+    // typed level: a whole number of dB in the slider's range, anything else puts the old value back
+    const text = $('num-jack').value.trim();
+    const db = Number(text);
+    if (text === '' || !Number.isInteger(db) || db < -73 || db > 6) return paint();
+    $('set-jack').value = String(db);
+    return onSetting('jack');
+  });
 
   if (hasWebHid()) {
     navigator.hid.addEventListener('disconnect', (e) => {

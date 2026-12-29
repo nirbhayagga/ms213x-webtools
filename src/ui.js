@@ -339,6 +339,11 @@ export function render(v) {
     if (!s?.shown) continue;
     $(`set-${name}`).disabled = !!busy || !!s.why;
     $(`set-${name}`).value = s.value ?? '';
+    if (name === 'jack') {
+      // the typed field next to the slider: the same value in dB, empty while muted
+      $('num-jack').disabled = $('set-jack').disabled;
+      $('num-jack').value = s.value === undefined || Number(s.value) < -73 ? '' : s.value;
+    }
     show(`now-${name}`, !s.why && !!s.now);
     text(`now-${name}`, s.now ?? '');
     show(`saved-${name}`, !s.why);

@@ -416,6 +416,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <div class="row">
           <label for="set-jack">3.5 mm output level</label>
           <input id="set-jack" type="range" min="-74" max="6" step="1" value="6" aria-describedby="now-jack">
+          <input id="num-jack" type="number" min="-73" max="6" step="1" inputmode="numeric" aria-label="3.5 mm output level in dB, typed">
           <span id="now-jack" class="now" hidden></span>
           <span id="saved-jack" class="saved"></span>
           <button id="save-jack" type="button" class="link">Save as default</button>
@@ -424,7 +425,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <p id="note-jack" class="msg" role="status" hidden></p>
         <details class="more what">
           <summary>What is this?</summary>
-          <p class="hint">From -73 dB to +6 dB; all the way left mutes it. Only the jack: USB audio and HDMI OUT stay as they are.</p>
+          <p class="hint">From -73 dB to +6 dB; all the way left mutes it. You can also type the number. Only the jack: USB audio and HDMI OUT stay as they are.</p>
         </details>
       </div>
       <p class="hint notes">A change works at once and lasts until the card is unplugged; "Save as default" keeps
