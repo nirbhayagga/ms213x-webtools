@@ -1,16 +1,17 @@
 {
-  "commit": "4405db5a97467f3ca9090d20b35f5b25a423e404",
-  "date": "2026-12-27T02:02:28Z",
+  "tag": "v0.4.0-pre.1",
+  "commit": "3d2f156fa570df46b8dabf25988ec6c53e71ff44",
+  "date": "2026-12-28T18:28:22Z",
   "files": {
     "ms2130": {
-      "name": "open_ms2130.bin",
+      "name": "open_ms2130-v0.4.0-pre.1.bin",
       "size": 63263,
-      "sha256": "f35e3881425781dbcf70f7563d5237ef395e7e7a6f1239b334728a1269da4cb8"
+      "sha256": "191cc9eb6b15fd396b582c85f073f7961020242f594a6c7e7be0b640d8e03366"
     },
     "ms2131": {
-      "name": "open_ms2131.bin",
+      "name": "open_ms2131-v0.4.0-pre.1.bin",
       "size": 63263,
-      "sha256": "e023173260ea49092bedfc1c09cd5474108f92450c07e7845635ebcbf64ddd84"
+      "sha256": "953d7c8b9b7694d1796a09d4aa16d0008a35e70859734d241a953b433350e9a1"
     }
   }
 }
