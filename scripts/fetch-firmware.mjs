@@ -19,7 +19,8 @@
 // says why and goes on without a main build.
 //
 // Tested main build: without a main build from CI, the build in pinned/ (scripts/pin-main.mjs),
-// which is in the repository. It is left out once the latest release is as new as it. A pinned/
+// which is in the repository. It is a build of main or, with "tag" in pinned.json, a pre-release
+// ("Tested pre-release"). It is left out once the latest release is as new as it. A pinned/
 // that does not match its own pinned.json ends the script with an error.
 
 import { createHash } from 'node:crypto';
@@ -127,10 +128,14 @@ export function pickArtifact(artifacts) {
     a.archive_download_url.startsWith(`${API}/actions/artifacts/`)) ?? null;
 }
 
+/** An image's name in pinned/: as CI names it, or with a tag as that pre-release names it */
+export const pinnedName = (board, tag = null) => (tag ? `open_${board}-${tag}.bin` : `open_${board}.bin`);
+
 /**
- * The pinned main build in `dir` (pinned/, written by scripts/pin-main.mjs): { commit, date, files }
- * with files as buildIndex() wants them, or null when there is none. Every image has to match
- * pinned.json and pass the page's image checks; anything else throws.
+ * The pinned build in `dir` (pinned/, written by scripts/pin-main.mjs): { commit, date, files }
+ * with files as buildIndex() wants them, or null when there is none. A pinned pre-release also
+ * has its tag. Every image has to match pinned.json and pass the page's image checks; anything
+ * else throws.
  */
 export function readPinned(dir) {
   const path = join(dir, 'pinned.json');
@@ -138,15 +143,17 @@ export function readPinned(dir) {
   const p = JSON.parse(readFileSync(path, 'utf8'));
   if (typeof p?.commit !== 'string' || !/^[0-9a-f]{40}$/.test(p.commit)) throw new Error('pinned.json: no full commit');
   if (typeof p.date !== 'string' || Number.isNaN(Date.parse(p.date))) throw new Error('pinned.json: no usable date');
+  const tagged = p.tag !== undefined;
+  if (tagged && (typeof p.tag !== 'string' || !/^[\w.+-]{1,40}$/.test(p.tag))) throw new Error('pinned.json: no usable tag');
   const files = {};
   for (const board of BOARDS) {
     const f = p.files?.[board];
-    if (!f || f.name !== `open_${board}.bin` || !Number.isInteger(f.size)) throw new Error(`pinned.json: no entry for the ${board}`);
+    if (!f || f.name !== pinnedName(board, tagged ? p.tag : null) || !Number.isInteger(f.size)) throw new Error(`pinned.json: no entry for the ${board}`);
     const bytes = readFileSync(join(dir, f.name));
     checkImage(bytes, `pinned/${f.name}`, board, { size: f.size, sha256: { 'pinned.json': f.sha256 } });
     files[board] = { name: f.name, bytes };
   }
-  return { commit: p.commit, date: p.date, pinned: true, files };
+  return { commit: p.commit, date: p.date, pinned: true, ...(tagged ? { tag: p.tag } : {}), files };
 }
 
 /**
@@ -161,7 +168,8 @@ export function pinnedIfNewer(pinned, release) {
 
 /**
  * firmware/index.json from what was fetched. release = { tag, files }, main = { commit, date,
- * files, pinned? } or null (pinned: a build chosen by hand, not the newest one); files = { ms2130: { name, bytes }, ms2131: { ... } }.
+ * files, pinned?, tag? } or null (pinned: a build chosen by hand, not the newest one; tag: that
+ * build is this pre-release, and its files keep their names); files = { ms2130: { name, bytes }, ms2131: { ... } }.
  * Returns { index, writes: [{ path, bytes }] } with paths relative to firmware/.
  */
 export function buildIndex({ release = null, main = null, now = new Date() }) {
@@ -182,8 +190,10 @@ export function buildIndex({ release = null, main = null, now = new Date() }) {
   if (release) index.release = { tag: release.tag, files: section('release', release.files) };
   if (main) {
     const short = main.commit.slice(0, 7);
-    index.main = { commit: main.commit, date: main.date, files: section('main', main.files, (b) => `open_${b}-${short}.bin`) };
+    const tag = main.pinned && main.tag ? main.tag : null;
+    index.main = { commit: main.commit, date: main.date, files: section('main', main.files, tag ? null : (b) => `open_${b}-${short}.bin`) };
     if (main.pinned) index.main.pinned = true;
+    if (tag) index.main.tag = tag;
   }
   return { index, writes };
 }
@@ -309,11 +319,13 @@ export async function main(argv) {
     if (!fromMain) {
       const pinned = readPinned(join(root, 'pinned'));
       fromMain = pinnedIfNewer(pinned, release);
-      if (pinned) console.log(fromMain ? `tested main build: pinned ${pinned.commit.slice(0, 7)}` : `tested main build: left out, release ${release.tag} is as new as the pinned ${pinned.commit.slice(0, 7)}`);
+      const what = pinned?.tag ? 'tested pre-release' : 'tested main build';
+      const which = pinned?.tag ? `${pinned.tag} (${pinned.commit.slice(0, 7)})` : pinned?.commit.slice(0, 7);
+      if (pinned) console.log(fromMain ? `${what}: pinned ${which}` : `${what}: left out, release ${release.tag} is as new as the pinned ${which}`);
     }
     const { index, writes } = buildIndex({ release, main: fromMain });
     writeOut(out, index, writes);
-    console.log(`wrote ${out}: release ${index.release.tag}${index.main ? `, main ${index.main.commit.slice(0, 7)}${index.main.pinned ? ' (pinned)' : ''}` : ''}`);
+    console.log(`wrote ${out}: release ${index.release.tag}${index.main ? `, ${index.main.tag ? `pre-release ${index.main.tag}` : `main ${index.main.commit.slice(0, 7)}`}${index.main.pinned ? ' (pinned)' : ''}` : ''}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -303,6 +303,47 @@ test('page: a pinned main build is called tested, not latest', async () => {
   }
 });
 
+test('page: a pinned pre-release is called a tested pre-release and shown by its tag', async () => {
+  const tagged = () => {
+    const index = makeIndex();
+    index.main = { commit: '3d2f156fa570df46b8dabf25988ec6c53e71ff44', date: '2026-12-28T18:28:22Z', pinned: true, tag: 'v0.4.0-pre.1', files: {
+      ms2130: entry('open_ms2130-v0.4.0-pre.1.bin', 'main/open_ms2130-v0.4.0-pre.1.bin', M30),
+      ms2131: entry('open_ms2131-v0.4.0-pre.1.bin', 'main/open_ms2131-v0.4.0-pre.1.bin', M31) } };
+    return index;
+  };
+  const main = parseIndex(tagged()).main;
+  assert.equal(main.tag, 'v0.4.0-pre.1');
+  assert.equal(main.label, 'v0.4.0-pre.1, 2026-12-28');
+  assert.equal(main.pinned, true);
+  // no tag, a tag that is not one, or a tag on a build that is not pinned: the commit as before
+  assert.equal(parseIndex(makeIndex()).main.tag, null);
+  for (const change of [(m) => { m.tag = 'v0.4.0 pre'; }, (m) => { m.tag = 4; }, (m) => { delete m.tag; }, (m) => { delete m.pinned; }]) {
+    const other = tagged();
+    change(other.main);
+    assert.equal(parseIndex(other).main.tag, null);
+    assert.equal(parseIndex(other).main.label, '3d2f156, 2026-12-28');
+  }
+  const undated = tagged();
+  delete undated.main.date;
+  assert.equal(parseIndex(undated).main.label, 'v0.4.0-pre.1');
+
+  const card = new SimCard({ pid: 0x2131, kind: 'open' }).load(makeImage(0x2131, { seed: 7 }));
+  const table = { [INDEX_URL]: tagged(), 'firmware/main/open_ms2130-v0.4.0-pre.1.bin': M30, 'firmware/main/open_ms2131-v0.4.0-pre.1.bin': M31 };
+  const { $, asked, pick } = await openPage(table, card);
+  try {
+    assert.equal($('title-main').textContent, 'Tested pre-release');
+    assert.equal($('hint-main').textContent, 'A pre-release of open-ms213x, newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not a final release.');
+    assert.equal($('tag-main').textContent, 'v0.4.0-pre.1, 2026-12-28');
+    assert.match($('log').textContent, /This page offers release v0\.3\.0 and tested pre-release v0\.4\.0-pre\.1, 2026-12-28\./);
+    await $('connect').click();
+    await pick('main');
+    assert.match($('image-status').textContent, /^Tested pre-release v0\.4\.0-pre\.1, 2026-12-28: open_ms2131-v0\.4\.0-pre\.1\.bin, /);
+    assert.deepEqual(asked, [INDEX_URL, 'firmware/main/open_ms2131-v0.4.0-pre.1.bin'], 'like a main build, GitHub is not asked');
+  } finally {
+    closePage();
+  }
+});
+
 test('page: the latest release is downloaded for the connected board, checked and written', async () => {
   const card = new SimCard({ pid: 0x2131, kind: 'open' }).load(makeImage(0x2131, { seed: 7 }));
   const { $, asked, pick, tick, shownOutcome } = await openPage(site(), card);

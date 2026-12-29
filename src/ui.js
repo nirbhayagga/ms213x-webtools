@@ -20,7 +20,8 @@
 //   backup    { made, ticked, name, bytes, valid, error }
 //   source    'file' | 'release' | 'main'     where the firmware comes from (step 3)
 //   hosted    { pending, release, main }      what firmware/ next to the page offers: release and
-//             main are the version to show ('v0.3.0', '9046e9e, 2026-12-25') or null; pending
+//             main are the version to show ('v0.3.0', '9046e9e, 2026-12-25') or null; mainPinned
+//             and mainPreRelease say that main is a tested build, and a pre-release; pending
 //             while the page is still asking. Without it both choices are off.
 //   image     null | { name, text, len, board, pid, hasCatch, check }
 //   imageError    null | text
@@ -255,8 +256,9 @@ export function render(v) {
   }
   // A pinned build was chosen by hand after it ran on real cards; it is not the newest one
   const pinned = !!v.hosted?.mainPinned;
-  text('title-main', pinned ? 'Tested main build' : 'Latest main build');
-  text('hint-main', pinned ? "Newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not an official release." : 'Newest fixes, less tested.');
+  const preRelease = pinned && !!v.hosted?.mainPreRelease;
+  text('title-main', preRelease ? 'Tested pre-release' : pinned ? 'Tested main build' : 'Latest main build');
+  text('hint-main', preRelease ? 'A pre-release of open-ms213x, newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not a final release.' : pinned ? "Newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not an official release." : 'Newest fixes, less tested.');
   $('src-file').disabled = !!busy;
   $('src-file').checked = source === 'file';
   show('file-row', source === 'file');

@@ -234,6 +234,8 @@ test('the pinned build is read back, checked, and offered only while it is newer
     const pinned = readPinned(out);
     assert.equal(pinned.commit, COMMIT);
     assert.equal(pinned.pinned, true);
+    assert.equal('tag' in pinned, false);
+    assert.equal('tag' in JSON.parse(readFileSync(join(out, 'pinned.json'), 'utf8')), false);
     assert.deepEqual(pinned.files.ms2131, { name: 'open_ms2131.bin', bytes: I31 });
 
     // into the index: marked as pinned, files renamed after the commit, and the page reads it
@@ -242,6 +244,8 @@ test('the pinned build is read back, checked, and offered only while it is newer
     assert.equal(index.main.files.ms2130.path, 'main/open_ms2130-4405db5.bin');
     assert.ok(writes.some((w) => w.path === 'main/open_ms2131-4405db5.bin'));
     assert.equal(parseIndex(JSON.parse(JSON.stringify(index))).main.pinned, true);
+    assert.equal('tag' in index.main, false);
+    assert.equal(parseIndex(JSON.parse(JSON.stringify(index))).main.label, '4405db5, 2026-12-27');
     // a build from CI is not marked
     const fromCi = buildIndex({ main: { commit: COMMIT, date: pinned.date, files: pinned.files } });
     assert.equal('pinned' in fromCi.index.main, false);
@@ -261,6 +265,107 @@ test('the pinned build is read back, checked, and offered only while it is newer
     writeFileSync(join(out, 'pinned.json'), JSON.stringify({ ...json, commit: '4405db5' }));
     assert.throws(() => readPinned(out), /no full commit/);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const TAG = 'v0.4.0-pre.1';
+const TAG_COMMIT = '3d2f156fa570df46b8dabf25988ec6c53e71ff44';
+const TAG_DATE = '2026-12-28T18:28:22Z';
+const S31 = Buffer.from(makeImage(0x2131, { seed: 23 }));
+// What a pre-release has: the two boards' images, SHA256SUMS, and files the page has no use for
+const preFiles = (tag = TAG) => ({ [`open_ms2130-${tag}.bin`]: I30, [`open_ms2131-${tag}.bin`]: I31, [`open_ms2131s-${tag}.bin`]: S31,
+  'open-ms2130-flash.exe': Buffer.from('MZ'),
+  SHA256SUMS: Buffer.from(`${sha256(I30)}  open_ms2130-${tag}.bin\n${sha256(I31)}  open_ms2131-${tag}.bin\n${sha256(S31)}  open_ms2131s-${tag}.bin\n`) });
+
+test('pin-main checks a pre-release before it pins it', () => {
+  const { index, writes } = buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, tag: TAG, files: preFiles() });
+  assert.deepEqual(index, { tag: TAG, commit: TAG_COMMIT, date: TAG_DATE, files: {
+    ms2130: { name: `open_ms2130-${TAG}.bin`, size: I30.length, sha256: sha256(I30) },
+    ms2131: { name: `open_ms2131-${TAG}.bin`, size: I31.length, sha256: sha256(I31) } } });
+  assert.deepEqual(writes.map((w) => w.name), [`open_ms2130-${TAG}.bin`, `open_ms2131-${TAG}.bin`], 'only the two boards');
+
+  // without a tag nothing about a tag is written
+  assert.equal('tag' in buildPinned({ commit: COMMIT, date: TAG_DATE, files: ciFiles() }).index, false);
+  // files named for another tag, or as CI names them, are not this pre-release
+  assert.throws(() => buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, tag: TAG, files: preFiles('v0.4.0-pre.2') }), /open_ms2130-v0\.4\.0-pre\.1\.bin is missing/);
+  assert.throws(() => buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, tag: TAG, files: ciFiles() }), /open_ms2130-v0\.4\.0-pre\.1\.bin is missing/);
+  assert.throws(() => buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, files: preFiles() }), /open_ms2130\.bin is missing/);
+  // a SHA256SUMS that lists the images under other names does not count
+  const otherSums = { ...preFiles(), SHA256SUMS: preFiles('v0.4.0-pre.2').SHA256SUMS };
+  assert.throws(() => buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, tag: TAG, files: otherSums }), /SHA256SUMS has no checksum for it/);
+  const swapped = { ...preFiles(), [`open_ms2130-${TAG}.bin`]: I31, [`open_ms2131-${TAG}.bin`]: I30 };
+  assert.throws(() => buildPinned({ commit: TAG_COMMIT, date: TAG_DATE, tag: TAG, files: swapped }), /does not match SHA256SUMS/);
+
+  const ok = ['--from', '/rel', '--tag', TAG, '--commit', TAG_COMMIT, '--date', TAG_DATE];
+  assert.deepEqual(pinArgs(ok, '/page'), { from: '/rel', tag: TAG, commit: TAG_COMMIT, date: TAG_DATE, out: '/page/pinned' });
+  assert.equal('tag' in pinArgs(['--from', '/ci', '--commit', COMMIT, '--date', TAG_DATE], '/page'), false);
+  assert.throws(() => pinArgs(['--from', '/rel', '--tag', '../v1', '--commit', TAG_COMMIT, '--date', TAG_DATE], '/page'), /--tag wants/);
+  assert.throws(() => pinArgs(['--from', '/rel', '--tag', '--commit', TAG_COMMIT, '--date', TAG_DATE], '/page'), /^Error: usage:/);
+});
+
+test('a pinned pre-release is read back with its tag, and a failed pin leaves pinned/ as it was', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinned-test-'));
+  const said = console.log;
+  console.log = () => {};
+  try {
+    const from = join(dir, 'release');
+    const out = join(dir, 'pinned');
+    mkdirSync(from);
+    for (const [name, bytes] of Object.entries(preFiles())) writeFileSync(join(from, name), bytes);
+    pinMain(['--from', from, '--tag', TAG, '--commit', TAG_COMMIT, '--date', TAG_DATE, '--out', out]);
+    const names = [`open_ms2130-${TAG}.bin`, `open_ms2131-${TAG}.bin`, 'pinned.json'];
+    assert.deepEqual(readdirSync(out).sort(), names, 'the S board and the tools are not copied');
+    assert.equal(JSON.parse(readFileSync(join(out, 'pinned.json'), 'utf8')).tag, TAG);
+    const pinned = readPinned(out);
+    assert.equal(pinned.tag, TAG);
+    assert.equal(pinned.pinned, true);
+    assert.deepEqual(pinned.files.ms2131, { name: `open_ms2131-${TAG}.bin`, bytes: I31 });
+
+    // into the index: the tag, and the files under the release's names; the page shows the tag
+    const { index, writes } = buildIndex({ release: { tag: 'v0.3.0', files: pinned.files }, main: pinned });
+    assert.equal(index.main.tag, TAG);
+    assert.equal(index.main.pinned, true);
+    assert.equal(index.main.files.ms2130.path, `main/open_ms2130-${TAG}.bin`);
+    assert.ok(writes.some((w) => w.path === `main/open_ms2131-${TAG}.bin`));
+    const shown = parseIndex(JSON.parse(JSON.stringify(index))).main;
+    assert.equal(shown.label, 'v0.4.0-pre.1, 2026-12-28');
+    assert.equal(shown.tag, TAG);
+    // a build from CI never carries a tag
+    assert.equal('tag' in buildIndex({ main: { commit: COMMIT, date: TAG_DATE, tag: TAG, files: pinned.files } }).index.main, false);
+    // offered until a release is as new
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.3.0', published: '2026-12-20T02:13:32Z' }), pinned);
+    assert.equal(pinnedIfNewer(pinned, { tag: 'v0.4.0', published: '2027-01-02T00:00:00Z' }), null);
+
+    // pins that fail: a bad checksum, files of another tag, a missing image. pinned/ stays whole
+    const before = Object.fromEntries(names.map((n) => [n, readFileSync(join(out, n))]));
+    const untouched = (why) => {
+      assert.deepEqual(readdirSync(dir).sort(), ['pinned', 'release'], why);
+      assert.deepEqual(readdirSync(out).sort(), names, why);
+      for (const n of names) assert.deepEqual(readFileSync(join(out, n)), before[n], `${why}: ${n}`);
+    };
+    const flipped = Buffer.from(I31);
+    flipped[flipped.length - 1] ^= 1;
+    writeFileSync(join(from, `open_ms2131-${TAG}.bin`), flipped);
+    assert.throws(() => pinMain(['--from', from, '--tag', TAG, '--commit', TAG_COMMIT, '--date', TAG_DATE, '--out', out]), /open_ms2131-v0\.4\.0-pre\.1\.bin: sha256 .* does not match SHA256SUMS/);
+    untouched('bad checksum');
+    writeFileSync(join(from, `open_ms2131-${TAG}.bin`), I31);
+    assert.throws(() => pinMain(['--from', from, '--tag', 'v0.4.0-pre.2', '--commit', TAG_COMMIT, '--date', TAG_DATE, '--out', out]), /open_ms2130-v0\.4\.0-pre\.2\.bin is missing/);
+    untouched('another tag');
+    assert.throws(() => pinMain(['--from', from, '--commit', TAG_COMMIT, '--date', TAG_DATE, '--out', out]), /open_ms2130\.bin is missing/);
+    untouched('no tag for a release folder');
+
+    // a pinned.json whose tag and file names disagree stops the build
+    const json = JSON.parse(readFileSync(join(out, 'pinned.json'), 'utf8'));
+    writeFileSync(join(out, 'pinned.json'), JSON.stringify({ ...json, tag: 'v0.4.0-pre.2' }));
+    assert.throws(() => readPinned(out), /no entry for the ms2130/);
+    writeFileSync(join(out, 'pinned.json'), JSON.stringify({ ...json, tag: 7 }));
+    assert.throws(() => readPinned(out), /no usable tag/);
+    const { tag: _, ...untagged } = json;
+    writeFileSync(join(out, 'pinned.json'), JSON.stringify(untagged));
+    assert.throws(() => readPinned(out), /no entry for the ms2130/);
+  } finally {
+    console.log = said;
     rmSync(dir, { recursive: true, force: true });
   }
 });

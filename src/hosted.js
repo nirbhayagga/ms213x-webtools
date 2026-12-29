@@ -24,7 +24,8 @@
 //        "ms2131": { ... } } },
 //     "main": { "commit": "<40 hex digits>", "date": "2026-12-25T05:12:00Z", "files": { ... } } }
 // "main" with "pinned": true is a build of main chosen by hand after it ran on real cards, not
-// the newest one; the page then calls it "Tested main build".
+// the newest one; the page then calls it "Tested main build". With "tag": "v0.4.0-pre.1" as well
+// it is that pre-release, and the page calls it "Tested pre-release".
 // "path" is relative to firmware/. "name" is the file's name in the release.
 
 import { LINKS } from './links.js';
@@ -63,8 +64,9 @@ function parseFiles(files) {
 
 /**
  * What an index offers: { release, main }, each null when it is missing or not as described above.
- * release = { tag, label, files }, main = { commit, date, label, pinned, files }; files has ms2130 and
- * ms2131 as far as they are there. label is what the page shows next to the choice.
+ * release = { tag, label, files }, main = { commit, date, label, pinned, tag, files }; files has
+ * ms2130 and ms2131 as far as they are there. label is what the page shows next to the choice.
+ * main.tag is the tag of a pinned pre-release, else null.
  */
 export function parseIndex(data) {
   const out = { release: null, main: null };
@@ -78,8 +80,10 @@ export function parseIndex(data) {
   if (m && typeof m === 'object' && typeof m.commit === 'string' && /^[0-9a-f]{7,40}$/.test(m.commit)) {
     const files = parseFiles(m.files);
     const date = typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(m.date) ? m.date.slice(0, 10) : null;
-    const short = m.commit.slice(0, 7);
-    if (files) out.main = { commit: m.commit, date, label: date ? `${short}, ${date}` : short, pinned: m.pinned === true, files };
+    const pinned = m.pinned === true;
+    const tag = pinned && typeof m.tag === 'string' && TAG.test(m.tag) ? m.tag : null;
+    const short = tag ?? m.commit.slice(0, 7);
+    if (files) out.main = { commit: m.commit, date, label: date ? `${short}, ${date}` : short, pinned, tag, files };
   }
   return out;
 }
@@ -151,7 +155,7 @@ export async function githubDigest(tag, name, fetchFn = globalThis.fetch) {
  */
 export async function fetchHosted(index, channel, board, { fetchFn = globalThis.fetch, subtle } = {}) {
   const entry = index?.[channel];
-  const what = channel === 'release' ? 'release' : 'main build';
+  const what = channel === 'release' ? 'release' : entry?.tag ? 'pre-release' : 'main build';
   if (!entry) throw new HostedError(`This page has no ${what} to offer.`);
   const file = entry.files[BOARD_KEYS[board]];
   if (!file) throw new HostedError(`This page has no ${what} for the ${board}. Use a file from your computer instead.`);

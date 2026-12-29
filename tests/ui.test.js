@@ -15,6 +15,24 @@ const { render } = await import('../src/ui.js');
 const { STATES } = await import('../src/demo.js');
 const view = (name, over = {}) => ({ ...STATES[name].view, ...over });
 
+test('step 3 names the main choice after what it is: latest, tested, or a tested pre-release', () => {
+  const hosted = (over) => ({ hosted: { pending: false, release: 'v0.3.0', main: '9046e9e, 2026-12-25', ...over } });
+  const base = Object.keys(STATES)[0];
+  render(view(base, hosted({})));
+  assert.equal($('title-main').textContent, 'Latest main build');
+  assert.equal($('hint-main').textContent, 'Newest fixes, less tested.');
+  render(view(base, hosted({ mainPinned: true })));
+  assert.equal($('title-main').textContent, 'Tested main build');
+  assert.equal($('hint-main').textContent, 'Newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not an official release.');
+  render(view(base, hosted({ main: 'v0.4.0-pre.1, 2026-12-28', mainPinned: true, mainPreRelease: true })));
+  assert.equal($('title-main').textContent, 'Tested pre-release');
+  assert.equal($('tag-main').textContent, 'v0.4.0-pre.1, 2026-12-28');
+  assert.equal($('hint-main').textContent, 'A pre-release of open-ms213x, newer than the release, and tried on real MS2130 and MS2131 cards before it was put here. Not a final release.');
+  // a pre-release is only ever a pinned build
+  render(view(base, hosted({ mainPreRelease: true })));
+  assert.equal($('title-main').textContent, 'Latest main build');
+});
+
 test('after a write that failed, step 4 says so instead of "Ready to write"', () => {
   const lines = {
     'failed-write': 'The write was interrupted. The card may have no working firmware now.',

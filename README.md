@@ -16,7 +16,7 @@ The page has five steps. The current one is highlighted, later ones are locked a
 
 1. **Connect**: shows which board the card is and what's on it: open-ms213x (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download.
-3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
+3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main or pre-release (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
 5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
@@ -88,7 +88,7 @@ Checks before anything is erased, the same as the native tool:
   | stock firmware | 37 s | 55 s |
 
 - **MS2130 and MS2131 only.** An MS2130S (`345f:2132`) or MS2131S (`345f:2133`), or their ROM loader (`345f:0001`), is recognised and refused with a message; use the native tool for them.
-- **"Latest release" and "Tested main build" only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
+- **"Latest release" and "Tested main build" (or "Tested pre-release") only work where the page is published with the images.** Run from a plain folder, both say "not available here" and you pick a local file. See [Hosted images](#hosted-images).
 - **The restart without a replug needs open-ms213x from after v0.3.0** on the card and in the file, on an MS2130 or MS2131.
 - **One page at a time, and nothing else using the card.** Close OBS, llmon, `open-ms2130-ctl watch` and anything else that uses the card. The browser can't lock the card, so another program talking to it during a write can spoil the write.
 - **Status and settings while a capture runs** is what they are for, so OBS may stay open for those. But a second program that talks to the card's HID interface at the same moment (llmon, `open-ms2130-ctl`) can take the page's answer or get the page's: a line may then be wrong until the next refresh, and a setting may be reported as not taken. The page cannot see or prevent that.
@@ -129,9 +129,17 @@ A browser cannot read the release files from GitHub directly, and main builds ne
 }
 ```
 
-Either section may be missing. `path` is relative to `firmware/`. `"pinned": true` in `main` marks a build chosen by hand (below).
+Either section may be missing. `path` is relative to `firmware/`. `"pinned": true` in `main` marks a build chosen by hand, and `"tag"` next to it says that this build is a pre-release (below).
 
 **The tested main build.** Releases of open-ms213x can be weeks apart, and some things the page does need firmware newer than the last one: the restart without a replug needs firmware from after v0.3.0. So next to the latest release the page offers one build of open-ms213x's main branch that I have run on my own MS2131 and MS2130 cards. It is the unchanged output of open-ms213x's CI for that commit, kept in `pinned/` with its checksums, and the page names the commit and its date. It is not an official release and not the newest main: I update it by hand, with `scripts/pin-main.mjs`, after a newer build has run on the cards. Once a release is as new as the pinned build, the page stops offering it.
+
+**A tested pre-release.** The pinned build can also be a pre-release of open-ms213x. The page then calls it "Tested pre-release" and names its tag and date, as in "v0.4.0-pre.1, 2026-12-28". The files are the release's own, unchanged and under their own names, checked against its `SHA256SUMS`. Download the release's files into a folder, then:
+
+```sh
+node scripts/pin-main.mjs --from DIR --tag v0.4.0-pre.1 --commit 3d2f156fa570df46b8dabf25988ec6c53e71ff44 --date 2026-12-28T18:28:22Z
+```
+
+`DIR` holds `open_ms2130-v0.4.0-pre.1.bin`, `open_ms2131-v0.4.0-pre.1.bin` and `SHA256SUMS`; other files of the release are not looked at. `--commit` is the commit the tag points to and `--date` its time. `pinned.json` then has `"tag": "v0.4.0-pre.1"` next to the commit and the date. Without `--tag` the script pins a build of main as before, from the files of a CI run. Either way it uses no network, and a file that fails a check leaves `pinned/` as it was.
 
 **What the page does.** On load it reads the index. Without one, or with one it cannot use, both choices stay off and say "not available here". With one, each choice shows its version. When you pick one, the page downloads the image for the connected board (for a card in recovery mode: the board you chose), and checks it:
 
@@ -278,8 +286,8 @@ For the restart, the simulated open-ms213x card answers status pages (protocol 1
 | `src/links.js` | every outside address the page links to or asks, and `project`, the link to this page's own repository |
 | `src/hosted.js` | "Latest release" and "Latest main build": the index, the download, the checksums |
 | `scripts/fetch-firmware.mjs` | fills `firmware/` for publishing (not used by the page) |
-| `scripts/pin-main.mjs` | checks a CI build of main and puts it into `pinned/` (run by hand) |
-| `pinned/` | the tested main build: two images and `pinned.json` |
+| `scripts/pin-main.mjs` | checks a CI build of main, or a pre-release, and puts it into `pinned/` (run by hand) |
+| `pinned/` | the tested main build or pre-release: two images and `pinned.json` |
 | `scripts/check-release.mjs` | asks whether the site offers the newest release, and for a new build if not |
 | `scripts/collect-site.mjs` | copies the files of the site into `site/`; the one list of what is published |
 | `scripts/make-images.py` | redraws `og.png` and `favicon.ico` (needs Pillow; not part of the build) |
