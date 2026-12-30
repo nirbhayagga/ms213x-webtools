@@ -48,6 +48,12 @@ async function begin(transport, card, opts) {
   return proto;
 }
 
+/** Are the 8 bytes at d[at] what an MS2131 keeps as its serial number: each 0..9? */
+function isSerial(d, at) {
+  for (let i = 0; i < 8; i++) if (d[at + i] > 9) return false;
+  return true;
+}
+
 /**
  * Use the destination serial for both programming and verification. Stock firmware
  * erases it, while open firmware restores it before accepting any pages.
@@ -55,7 +61,16 @@ async function begin(transport, card, opts) {
 async function keepSerial(proto, img, log) {
   const off = SERIAL_ADDR % PAGE;
   const p = await proto.read(SERIAL_ADDR - off, PAGE);
-  for (let i = 0; i < 8; i++) if (p[off + i] > 9) return false;
+  if (!isSerial(p, off)) {
+    // A break after a stock firmware's erase leaves that. Only a backup of this card has the number then
+    if (img.len >= SERIAL_ADDR + 8 && isSerial(img.d, SERIAL_ADDR)) {
+      log('This card has no serial number in its flash. Writing the one in the file.');
+    } else {
+      log('This card has no serial number in its flash, so there is none to keep. ' +
+        'If it had one, writing your backup of this card puts it back.');
+    }
+    return false;
+  }
   if (imageLen(img.d, img.len, img.s) > SERIAL_ADDR) {
     throw new Refused("REFUSED: the firmware overlaps the card's serial number");
   }

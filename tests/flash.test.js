@@ -257,6 +257,20 @@ test('a backup of another card does not replace the serial number', async () => 
     const r = await run(flash, card, donor);
     assert.equal(r.keptSerial, false);
     assert.ok(written(card, donor));
+    assert.deepEqual(r.lines, ['This card has no serial number in its flash. Writing the one in the file.']);
+
+    // ... and with a file that has none either, the log says that there is none to keep
+    card = makeCard(0x2131, kind);
+    card.flash.fill(0xff, SERIAL_ADDR, SERIAL_ADDR + 8);
+    const plain = makeImage(0x2131);
+    const none = await run(flash, card, plain);
+    assert.equal(none.ok, true);
+    assert.equal(none.keptSerial, false);
+    assert.ok(written(card, plain));
+    assert.deepEqual(none.lines, ['This card has no serial number in its flash, so there is none to keep. ' +
+      'If it had one, writing your backup of this card puts it back.']);
+    // an MS2130 has none by design: nothing is said
+    assert.deepEqual((await run(flash, makeCard(0x2130, kind), makeImage(0x2130))).lines, []);
 
     // firmware so long that the serial would lie in checksummed code
     card = makeCard(0x2131, kind);
