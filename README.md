@@ -56,7 +56,7 @@ An MS2131 that runs open-ms213x with status protocol 19 or later can restart thr
 - the image that was just written and verified has the 8 bytes `90 FF FF 74 01 F0 80 FE` at image offset `0x30 + 0xF6E3`,
 - "Restart the card when it's done" is ticked (it is by default; when the card or the file cannot do it, the box is off and says why).
 
-The command is HID op `A4 01 'L' 'D'`; the card answers `[A4, 01, result]` and leaves USB once that answer was read. Result 0 means it restarts; 1 to 5 are refusals, each shown as a sentence. Measured with the native tool, the card is back within about 2.2 s. The page then waits up to 10 s:
+The command is HID op `A4 01 'L' 'D'`; the card answers `[A4, 01, result]` and leaves USB once that answer was read. Result 0 means it restarts; 1 to 5 are refusals, each shown as a sentence. The firmware project measured about 3.5 s off USB on an MS2130 with the native tool. The page allows what that tool allows: up to 12 s for the card to leave USB, then up to 10 s for it to come back:
 
 - **The card is back and the browser still has the permission for it**: the page connects to it without a chooser, checks that it is the same board running open-ms213x and says "The card restarted and runs the new firmware".
 - **The page sees nothing come back**: "The card should have restarted. Press Connect to check." This is not an error. Browsers keep the permission for a device that reports a serial number, which open-ms213x does, but that is not confirmed for this card yet.

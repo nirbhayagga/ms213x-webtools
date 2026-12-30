@@ -10,9 +10,12 @@
 // This file takes the hid object as an argument (navigator.hid in the page, a simulated one in
 // the tests) and never opens a device or sends a report.
 
+// The allowances of the native tool (tools/host_common.h of open-ms213x): 30 steps to leave, each
+// 100 ms and up to 300 ms more while the card is silent (the loader reads the flash before the
+// card is off USB), then 100 steps of 100 ms to come back, counted from when it left.
 export const STEP_MS = 100;
-export const LEAVE_MS = 5000; // the card is silent while the loader reads the flash, then off USB
-export const BACK_MS = 10000;
+export const LEAVE_MS = 30 * (STEP_MS + 300);
+export const BACK_MS = 100 * STEP_MS;
 
 /**
  * Wait for a card that agreed to restart.
@@ -60,7 +63,8 @@ export async function waitForRestart(hid, oldDevice, opts) {
     }
     if (!gone) return { outcome: 'stayed' };
 
-    while (now() - start < BACK_MS) {
+    const left = now();
+    while (now() - left < BACK_MS) {
       let rom = null;
       for (const device of [...arrived, ...(await listed())]) {
         if (before.has(device)) continue;

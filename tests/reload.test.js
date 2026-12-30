@@ -14,7 +14,7 @@ import {
   imageHasCatch, readStatus, startImage, restartCard, reloadOp, cardBlocker, statusBlocker, whyNotText, refusalText,
   REFUSALS, WHY_NOT, CATCH_ADDR, CATCH_CODE,
 } from '../src/reload.js';
-import { waitForRestart, BACK_MS } from '../src/reconnect.js';
+import { waitForRestart, BACK_MS, LEAVE_MS } from '../src/reconnect.js';
 import { SimCard, SimHid, makeImage, fixChecksums, fastClock } from './sim.js';
 
 const [MS2130, MS2131] = BOARDS;
@@ -292,9 +292,27 @@ test('the card never comes back, or never leaves', async () => {
   r = await restartOn({}, { returns: 'stays' });
   assert.deepEqual(r.found, { outcome: 'stayed' });
   assert.equal(r.card.restarts, 1);
-  assert.ok(r.hid.ms >= 5000 && r.hid.ms < 6000);
+  assert.ok(r.hid.ms >= LEAVE_MS && r.hid.ms < LEAVE_MS + 500);
   // it still answers on the same device
   assert.ok(await readStatus(new WebHidTransport(r.device, identify(r.device).shape)));
+});
+
+test('the waits are the native tool\'s: 12 s to leave USB, then 10 s to come back', async () => {
+  assert.equal(LEAVE_MS, 12000);
+  assert.equal(BACK_MS, 10000);
+  // a card that is silent for a long time before it leaves, and back well after 10 s from the start
+  let r = await restartOn({ leaveMs: 11000, backMs: 19000 });
+  assert.equal(r.found.outcome, 'back');
+  assert.ok(r.hid.ms >= 19000 && r.hid.ms < 19500);
+  // the 10 s count from when it left, and end
+  r = await restartOn({ leaveMs: 3000, backMs: 12500 });
+  assert.equal(r.found.outcome, 'back');
+  r = await restartOn({ leaveMs: 3000, backMs: 13500 });
+  assert.deepEqual(r.found, { outcome: 'none' });
+  assert.ok(r.hid.ms >= 3000 + BACK_MS && r.hid.ms < 3000 + BACK_MS + 500);
+  // still there after 12 s: it did not restart, whatever happens later
+  r = await restartOn({ leaveMs: 12500, backMs: 13000 });
+  assert.deepEqual(r.found, { outcome: 'stayed' });
 });
 
 test('a second card of the same kind is not taken for the one that restarted', async () => {

@@ -6,7 +6,7 @@
 // An MS2130 or MS2131 that runs open-ms213x with status protocol >= 19 can restart through the chip's own
 // flash loader: HID op A4 go 'L' 'D' -> [A4, go, result]. go = 0 only checks, go = 1 with
 // result 0 starts it. The firmware leaves once the host has read that answer, the card is off
-// USB for about a second and comes back with the image from the flash (or as the ROM loader
+// USB for a few seconds (about 3.5 s, measured on an MS2130) and comes back with the image from the flash (or as the ROM loader
 // 534d:2130 when the loader does not accept the image).
 //
 // Like the other protocol modules this knows nothing about the browser: a transport is any
