@@ -32,7 +32,8 @@
 //   imageNote     null | text                 instead of "No file chosen yet." (a download running)
 //   verifyResult  null | { kind, text }
 //   restart   { can, want, why }              the "Restart the card after writing" box
-//   outcome   null | { kind, text, stockSerial }
+//   outcome   null | { kind, text, stockSerial, warn }
+//             warn ('restarted') = null | text: the card runs the same build as before the write
 //             kind = 'restarted' | 'replug' | 'check'   (written and checked)
 //                  | 'refused' | 'trouble' | 'broken' | 'unread' | 'mismatch' | 'rom'
 //   tools     "Card status" and "Settings" below the steps: two sections that open. Their
@@ -316,6 +317,8 @@ export function render(v) {
   for (const kind of OUTCOMES) show(`out-${kind}`, out === kind);
   if (out && out !== 'rom') text(`out-${out}-text`, v.outcome.text ?? '');
   show('out-broken-serial', out === 'broken' && !!v.outcome.stockSerial);
+  show('out-restarted-warn', out === 'restarted' && !!v.outcome.warn);
+  text('out-restarted-warn', (out === 'restarted' && v.outcome.warn) || '');
   show('busy', busy === 'write');
 
   // 5 Done

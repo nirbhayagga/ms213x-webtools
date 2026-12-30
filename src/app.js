@@ -711,6 +711,7 @@ function onFlash() {
     }
     const verified = r.message.split('\n')[0];
     const able = restartAbility(true);
+    const buildBefore = state.status?.build?.id ?? null; // of the firmware that ran during the write
     let restart = { outcome: 'off' };
     if (able.can && state.wantRestart) {
       // The write is over: from here on the card may be unplugged without harm
@@ -721,9 +722,21 @@ function onFlash() {
     }
     progress('write', null);
     if (restart.outcome === 'back') {
-      const build = state.status?.build ? ` It runs build ${state.status.build.id} now.` : '';
-      state.outcome = { kind: 'restarted', text: `${times}.${build}` };
-      lastResult('ok', `${verified}\nThe card restarted and runs the new firmware\n${times}`);
+      const buildNow = state.status?.build?.id ?? null;
+      // The same build as before is right when the same build was written again, and worth a
+      // look when another one was meant: the page cannot know which, so it says what it sees
+      const same = buildNow !== null && buildNow === buildBefore;
+      let build = '';
+      if (buildNow && buildBefore && !same) build = ` It ran build ${buildBefore} before and runs build ${buildNow} now.`;
+      else if (buildNow && !same) build = ` It runs build ${buildNow} now.`;
+      const warn = same
+        ? `The card runs build ${buildNow}, the same build as before the write. That is expected if the file is that build. ` +
+          'If it should be another one, unplug the card, plug it back in and connect again to check.'
+        : null;
+      state.outcome = { kind: 'restarted', text: `${times}.${build}`, warn };
+      if (buildNow && buildBefore) log(`Build ${buildBefore} -> build ${buildNow}`);
+      if (same) lastResult('warn', `${verified}\nThe card restarted, and runs the same build as before the write (${buildNow})\n${times}`);
+      else lastResult('ok', `${verified}\nThe card restarted and runs the new firmware\n${times}`);
     } else if (restart.outcome === 'none') {
       state.outcome = { kind: 'check', text: `${times}.` };
       lastResult('ok', `${verified}\nThe card should have restarted. Press Connect to check. If it is not listed there, unplug it and plug it back in.\n${times}`);

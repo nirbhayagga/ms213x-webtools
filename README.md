@@ -18,7 +18,7 @@ The page has five steps. The current one is highlighted, later ones are locked a
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download. A flash that reads as empty (`FF` everywhere) is not saved and does not count as a backup, as in the native tool.
 3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main or pre-release (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
-5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
+5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware (the page names the build before and after, and says so when the two are the same), or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
 "Details" at the bottom has the log in the native tool's words, with a copy button. It never contains a serial number.
 
@@ -231,6 +231,7 @@ The protocol and every check also run against simulated cards in the [tests](#te
 | `verify-same`, `verify-different` | the result of "Compare with the card" |
 | `writing`, `reading-back`, `restarting` | a write in progress |
 | `done-restarted` | success: the card restarted by itself and runs the new firmware |
+| `done-same-build` | success, but the card runs the same build as before the write |
 | `done-replug` | success: the card needs a replug |
 | `done-check` | success: the card restarted, but the browser did not show it to the page again |
 | `restart-rom` | the card restarted into the ROM loader: the chip did not accept the image |

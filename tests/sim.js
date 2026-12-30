@@ -57,6 +57,7 @@ function domError(name, message) {
  *   picture     status page 18 (protocol >= 22): { w, h, topLeft, oneToOne }. Left out, it is the
  *               input's size, in the top-left corner and 1:1 with the native layout, else centred
  *               and scaled (the real firmware works the size out from the output too)
+ *   nextBuild   the build ID the card reports after its next start, for a write of another build
  * configOps lists every A2 report that arrived as [key, set, val], pagesRead every status page that
  * was asked for, and unanswered counts the reports that arrived while the answer of the one before
  * was still unread.
@@ -65,7 +66,7 @@ export class SimCard {
   constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2130 || pid === 0x2131, ff10 = 2,
     reloadResult = null, returns = 'firmware', signal = { w: 1920, h: 1080, hz: 60, colour: 0, rgbFull: true, bits: 8 },
     stream = {}, superSpeed = true, cfg = {}, saved = {}, store = 2, codec = pid === 0x2131, saveResult = 0,
-    sdramClock = null, usbClock = null, sdramTest = 0, stuck = [], picture = null } = {}) {
+    sdramClock = null, usbClock = null, sdramTest = 0, stuck = [], picture = null, nextBuild = null } = {}) {
     this.boardPid = pid;
     this.kind = kind;
     this.rom = rom;
@@ -88,6 +89,7 @@ export class SimCard {
     this.sdramTest = sdramTest;
     this.stuck = stuck;
     this.picture = picture;
+    this.nextBuild = nextBuild;
     this.configOps = [];
     this.pagesRead = new Set(); // every status page that was asked for
     this.unanswered = 0;
@@ -133,6 +135,10 @@ export class SimCard {
   replug() {
     this.unplugged = false;
     this.rom = !(this.flash[0] === 0x3c && this.flash[1] === 0xc3);
+    if (this.nextBuild !== null && !this.rom) {
+      this.build = { ...this.build, id: this.nextBuild };
+      this.nextBuild = null;
+    }
     this.resp.fill(0);
     this.pagePos = 0;
     this.awaited = false;

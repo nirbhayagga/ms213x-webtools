@@ -91,10 +91,15 @@ test('write and restart on a simulated card', async () => {
     assert.equal($('again-row').hidden, true);
     assert.equal($('flash-hint').textContent, 'Ready to write new.bin to the MS2131.');
     assert.equal($('restart-opt').checked, true);
+    card.nextBuild = 0x7c0ffee1; // the new image is another build
     await $('flash').click();
     assert.match($('result').textContent, /^Verified: the flash matches the image\nThe card restarted and runs the new firmware\nWrite /);
+    assert.equal($('result').className, 'notice ok');
     assert.deepEqual(shownOutcome(), ['restarted']);
-    assert.match($('out-restarted-text').textContent, /It runs build 6bff1cea now\./);
+    assert.match($('out-restarted-text').textContent, /It ran build 6bff1cea before and runs build 7c0ffee1 now\./);
+    assert.equal($('out-restarted-warn').hidden, true);
+    assert.match($('log').textContent, /  Build 6bff1cea -> build 7c0ffee1\n/);
+    assert.equal($('card-build').textContent, '7c0ffee1, commit 412');
     assert.equal($('step-5').className, 'step is-done');
     assert.equal($('busy').hidden, true);
     assert.deepEqual(card.reloadOps, [1]);
@@ -117,19 +122,33 @@ test('write and restart on a simulated card', async () => {
     assert.equal($('step-4').className, 'step is-open is-current');
     assert.equal($('step-5').className, 'step is-locked');
 
+    // The same file again, with the restart: the card runs the build it ran before, and the page
+    // says so instead of "the new firmware"
+    await $('flash').click();
+    assert.deepEqual(shownOutcome(), ['restarted']);
+    assert.equal($('out-restarted-warn').hidden, false);
+    assert.match($('out-restarted-warn').textContent, /^The card runs build 7c0ffee1, the same build as before the write\. That is expected if the file is that build\./);
+    assert.ok(!$('out-restarted-text').textContent.includes('build'));
+    assert.equal($('result').className, 'notice warn');
+    assert.match($('result').textContent, /^Verified: the flash matches the image\nThe card restarted, and runs the same build as before the write \(7c0ffee1\)\nWrite /);
+    assert.deepEqual(card.reloadOps, [1, 1]);
+    assert.equal(card.restarts, 2);
+    await $('again').click();
+    assert.equal($('out-restarted-warn').hidden, true);
+
     // The box unticked: written, not restarted
     await tick('restart-opt', false);
     await $('flash').click();
     assert.match($('result').textContent, /^Verified: the flash matches the image\nUnplug and replug the card to start it\nWrite /);
     assert.deepEqual(shownOutcome(), ['replug']);
-    assert.deepEqual(card.reloadOps, [1]);
+    assert.deepEqual(card.reloadOps, [1, 1]);
     await tick('restart-opt', true);
 
     // The restart button: check, go, connected again
     await $('restart').click();
     assert.equal($('restart-result').textContent, 'The card restarted.');
     assert.equal($('restart-result').className, 'msg ok');
-    assert.deepEqual(card.reloadOps, [1, 0, 1]);
+    assert.deepEqual(card.reloadOps, [1, 1, 0, 1]);
     assert.equal($('backup').disabled, false);
     assert.equal(hid.choosers, 1);
 
@@ -149,7 +168,7 @@ test('write and restart on a simulated card', async () => {
     assert.equal($('backup').disabled, true);
     assert.equal($('flash').disabled, true);
     assert.equal($('connect-error').hidden, true);
-    assert.equal(card.restarts, 3);
+    assert.equal(card.restarts, 4);
     await $('connect').click();
     assert.equal(hid.choosers, 2);
     assert.equal($('card-status').textContent, 'MS2131, running open-ms213x');

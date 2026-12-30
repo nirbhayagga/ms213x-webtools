@@ -162,7 +162,12 @@ export const STATES = {
   },
   'done-restarted': {
     about: 'success: the card restarted by itself and runs the new firmware',
-    view: ready({ outcome: { kind: 'restarted', text: `${TIMES} It runs build 6bff1cea now.` } }),
+    view: ready({ outcome: { kind: 'restarted', text: `${TIMES} It ran build 1f3a9c20 before and runs build 6bff1cea now.` } }),
+  },
+  'done-same-build': {
+    about: 'success, but the card runs the same build as before the write',
+    view: ready({ outcome: { kind: 'restarted', text: TIMES, warn: 'The card runs build 6bff1cea, the same build as before the write. ' +
+      'That is expected if the file is that build. If it should be another one, unplug the card, plug it back in and connect again to check.' } }),
   },
   'done-replug': {
     about: 'success: the card needs a replug',

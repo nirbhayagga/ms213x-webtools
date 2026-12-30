@@ -184,6 +184,21 @@ test('recovery mode: a flash that looks like an MS2131 gives a hint, and a warni
   assert.deepEqual(shown(), [true, true]);
 });
 
+test('after a restart the page says when the card runs the same build as before', () => {
+  render(view('done-restarted'));
+  assert.equal($('out-restarted').hidden, false);
+  assert.equal($('out-restarted-warn').hidden, true);
+  assert.match($('out-restarted-text').textContent, /It ran build 1f3a9c20 before and runs build 6bff1cea now\.$/);
+  render(view('done-same-build'));
+  assert.equal($('out-restarted').hidden, false);
+  assert.equal($('out-restarted-warn').hidden, false);
+  assert.match($('out-restarted-warn').textContent, /^The card runs build 6bff1cea, the same build as before the write\./);
+  assert.equal($('step-5').className, 'step is-done', 'still a write that was checked');
+  // gone again with the next state
+  render(view('done-replug'));
+  assert.equal($('out-restarted-warn').hidden, true);
+});
+
 test('an MS2130S is named without a firmware: the page cannot tell which one it runs', () => {
   render(view('connected-s'));
   assert.equal($('card-status').textContent, 'MS2130S (not supported here)');
