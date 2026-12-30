@@ -63,7 +63,28 @@ test('a backup is the flash content, whole, on every kind of card', async () => 
   const r = await run(backup, rom);
   assert.deepEqual(Buffer.from(r.data), Buffer.from(rom.flash.subarray(0, FLASH_LEN)));
   assert.equal(r.valid, false);
+  assert.equal(r.empty, false);
   assert.ok(rom.untouched());
+});
+
+test('an erased flash is read whole and reported as empty, not as a backup', async () => {
+  // in the ROM loader, and on a card left plugged in after an erase, still running from RAM
+  for (const card of [new SimCard({ rom: true }), makeCard(0x2130, 'open'), makeCard(0x2131, 'stock')]) {
+    card.flash.fill(0xff);
+    const r = await run(backup, card);
+    assert.equal(r.data.length, FLASH_LEN);
+    assert.equal(r.empty, true);
+    assert.equal(r.valid, false);
+    assert.ok(card.untouched());
+  }
+  // one byte that is not FF, anywhere, and it is something to keep: an MS2131's serial number alone, too
+  for (const at of [0, 0x7123, SERIAL_ADDR, FLASH_LEN - 1]) {
+    const card = new SimCard({ rom: true });
+    card.flash.fill(0xff);
+    card.flash[at] = 0;
+    assert.equal((await run(backup, card)).empty, false, `0x${at.toString(16)}`);
+  }
+  assert.equal((await run(backup, makeCard(0x2131))).empty, false);
 });
 
 test('write, then verify: every image on every card', async () => {

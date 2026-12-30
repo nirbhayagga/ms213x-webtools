@@ -37,6 +37,7 @@ const state = {
   restarting: false, // the card is leaving USB because the page asked it to
   backupMade: false, // a backup of the connected card was read in this session
   backupFile: null, // { name, bytes, valid }
+  backupEmpty: false, // the card was read for a backup and its flash is erased: nothing was saved
   backupError: null,
   backupUrl: null,
   source: 'file', // where the firmware comes from: 'file' | 'release' | 'main'
@@ -147,7 +148,7 @@ function paint() {
     connectError: state.connectError,
     restartNote: state.restartNote,
     forced: forcedBoard()?.name ?? null,
-    backup: { made: state.backupMade, ticked: $('have-backup').checked, ...state.backupFile, error: state.backupError },
+    backup: { made: state.backupMade, ticked: $('have-backup').checked, ...state.backupFile, error: state.backupError, empty: state.backupEmpty },
     source: state.source,
     hosted: { pending: !state.hosted, release: state.hosted?.release?.label ?? null, main: state.hosted?.main?.label ?? null, mainPinned: !!state.hosted?.main?.pinned, mainPreRelease: !!state.hosted?.main?.tag },
     image: state.image,
@@ -172,7 +173,7 @@ function forgetTools() {
 function forget(why) {
   state.device = state.info = state.transport = state.status = null;
   forgetTools();
-  state.backupMade = false;
+  state.backupMade = state.backupEmpty = false;
   state.backupFile = state.backupError = null;
   state.cardGone = why;
 }
@@ -188,7 +189,7 @@ async function adopt(card, sameCard) {
   state.stale = true;
   state.cardGone = null;
   if (!sameCard) {
-    state.backupMade = false;
+    state.backupMade = state.backupEmpty = false;
     state.backupFile = state.backupError = null;
     state.verifyResult = null;
     $('have-backup').checked = false;
@@ -436,6 +437,17 @@ function onBackup() {
   state.backupError = null;
   return run('backup', 'Getting the card ready', pages('Reading'), async (opts) => {
     const r = await backup(state.transport, state.info, opts);
+    if (r.empty) {
+      // As the native tool: an erased flash is no backup, so nothing is saved and nothing counts
+      // as one. The card can still be written: there is nothing on it to lose, and the box in
+      // step 2 says so in the person's own name. A backup made earlier stays what it was.
+      state.backupEmpty = true;
+      progress('backup', null);
+      lastResult('warn', 'The flash reads as empty (FF everywhere), so this would not be a backup. Nothing was saved.\n' +
+        'There is nothing on the card to back up. To write firmware to it, tick the box in step 2.');
+      return;
+    }
+    state.backupEmpty = false;
     if (state.backupUrl) URL.revokeObjectURL(state.backupUrl);
     // A Blob in this tab's memory, saved through the browser's own download: it goes nowhere else
     state.backupUrl = URL.createObjectURL(new Blob([r.data], { type: 'application/octet-stream' }));

@@ -89,7 +89,8 @@ function compare(got, img, target, verifyOnly) {
 
 /**
  * Read the whole firmware region (64 KiB, on an MS2131 with its serial number).
- * Returns { data, valid, readSeconds }; valid = it holds a bootable image.
+ * Returns { data, valid, empty, readSeconds }; valid = it holds a bootable image, empty = every
+ * byte is 0xFF: an erased flash, which the native tool does not save ("this would not be a backup").
  */
 export async function backup(transport, card, opts = {}) {
   const now = opts.now ?? (() => performance.now() / 1000);
@@ -97,7 +98,7 @@ export async function backup(transport, card, opts = {}) {
   const proto = await begin(transport, card, opts);
   const t0 = now();
   const data = (await proto.read(0, FLASH_LEN, 'Reading')).subarray(0, FLASH_LEN);
-  return { data, valid: imageLen(data, FLASH_LEN, false) !== 0, readSeconds: now() - t0 };
+  return { data, valid: imageLen(data, FLASH_LEN, false) !== 0, empty: data.every((b) => b === 0xff), readSeconds: now() - t0 };
 }
 
 /**

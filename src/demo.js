@@ -114,6 +114,7 @@ export const STATES = {
     after: () => { progress('backup', { label: 'Reading page 92 of 256', fraction: 92 / 256 }); elapsed('backup', 21); },
   },
   'backed-up': { about: 'the backup was saved', view: view({ card: OPEN, backup: SAVED }) },
+  'backup-empty': { about: 'the flash is erased: nothing to back up, nothing saved', view: view({ card: ROM, forced: 'MS2131', backup: { ...NOT_SAVED, empty: true } }) },
   'image-chosen': { about: 'everything ready to write, restart possible', view: ready({}) },
   'image-release': {
     about: 'the latest release, downloaded and checked',

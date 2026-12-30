@@ -15,7 +15,7 @@ This is a separate project, not part of open-ms213x and not affiliated with Macr
 The page has five steps. The current one is highlighted, later ones are locked and say what they're waiting for, finished ones show their result.
 
 1. **Connect**: shows which board the card is and what's on it: open-ms213x (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
-2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download.
+2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download. A flash that reads as empty (`FF` everywhere) is not saved and does not count as a backup, as in the native tool.
 3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main or pre-release (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
 5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware, or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
@@ -73,7 +73,7 @@ Checks before anything is erased, the same as the native tool:
 - **MS2131** cards keep their 8-digit serial number in the flash at `0xFC40`. The page reads it first and writes it back with the new image, also when you restore a backup of another card. Firmware that would overlap it is refused.
 - The card can really be read: firmware that answers with zeros only (open-ms213x from before its report ID fix, `7083cd8`) is refused, and so is a card whose first bytes do not come back as an image header, which would mean that the reports are framed wrongly.
 
-**Back up first.** "Write firmware" stays locked until you've backed up the connected card in this session, or ticked "I already have a backup, or I don't need one". The page doesn't back up by itself before each write, because it can't know whether a download really reached your disk. A card in recovery mode has no working firmware to back up, so there the page says so and "Back up" isn't the highlighted button: you tick the box. A backup is still possible; it saves what's left on the card.
+**Back up first.** "Write firmware" stays locked until you've backed up the connected card in this session, or ticked "I already have a backup, or I don't need one". The page doesn't back up by itself before each write, because it can't know whether a download really reached your disk. A card in recovery mode has no working firmware to back up, so there the page says so and "Back up" isn't the highlighted button: you tick the box. A backup is still possible; it saves what's left on the card. If the flash is completely empty there is nothing to save: the page says so, saves no file, and you tick the box to go on.
 
 ## Limits
 
@@ -221,6 +221,7 @@ The protocol and every check also run against simulated cards in the [tests](#te
 | `connected-s` | an MS2130S, which the page refuses |
 | `backing-up` | a backup being read |
 | `backed-up` | the backup was saved |
+| `backup-empty` | the flash is erased: nothing to back up, nothing saved |
 | `image-chosen` | everything ready to write, restart possible |
 | `image-release` | the latest release, downloaded and checked |
 | `image-chosen-stock` | ready to write on stock firmware: a replug will be needed |

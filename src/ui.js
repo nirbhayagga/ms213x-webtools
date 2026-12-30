@@ -18,7 +18,8 @@
 //   connectError  null | { text, linux }
 //   restartNote   null | { kind, text }       about the "Restart the card" button
 //   forced    the board the user chose, or null
-//   backup    { made, ticked, name, bytes, valid, error }
+//   backup    { made, ticked, name, bytes, valid, error, empty }
+//             empty = the card was read and its flash is erased: nothing was saved
 //   source    'file' | 'release' | 'main'     where the firmware comes from (step 3)
 //   hosted    { pending, release, main }      what firmware/ next to the page offers: release and
 //             main are the version to show ('v0.3.0', '9046e9e, 2026-12-25') or null; mainPinned
@@ -147,6 +148,9 @@ function backupSummary(v, supported) {
   if (!supported) return "This card isn't supported.";
   if (v.busy === 'backup') return 'Reading the card.';
   if (b.error) return b.error;
+  if (b.empty && !b.made) {
+    return "The card's flash is empty, so there is nothing to back up and nothing was saved." + (b.ticked ? '' : ' Tick the box to go on.');
+  }
   if (b.made) {
     const what = b.valid ? 'a complete firmware' : 'not a firmware that can start';
     return `Saved as ${b.name} (${fmtBytes(b.bytes)}, ${what}). Check that it's in your downloads folder.`;

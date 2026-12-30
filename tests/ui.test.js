@@ -132,6 +132,27 @@ test('a card in recovery mode is not pushed to back up', () => {
   }
 });
 
+test('a flash that reads as empty is no backup: step 2 says so and the write stays locked until the box is ticked', () => {
+  const empty = "The card's flash is empty, so there is nothing to back up and nothing was saved.";
+  render(view('backup-empty', { image: STATES['image-chosen'].view.image }));
+  assert.equal($('backup-status').textContent, `${empty} Tick the box to go on.`);
+  assert.equal($('backup-link').hidden, true, 'no file to save');
+  assert.equal($('backup').textContent, 'Back up');
+  assert.equal($('backup-gate').hidden, false);
+  assert.equal($('step-2').className, 'step is-open is-current');
+  assert.equal($('flash').disabled, true);
+  assert.equal($('flash-hint').textContent, 'Back up first (step 2), or tick the box there.');
+  // the box is the way on, as for any card without something to back up
+  render(view('backup-empty', { image: STATES['image-chosen'].view.image, backup: { made: false, ticked: true, empty: true } }));
+  assert.equal($('backup-status').textContent, empty);
+  assert.equal($('step-2').className, 'step is-done');
+  assert.equal($('flash').disabled, false);
+  // a backup that was saved before stays what it was
+  render(view('backed-up', { backup: { ...STATES['backed-up'].view.backup, empty: true } }));
+  assert.match($('backup-status').textContent, /^Saved as ms2131-backup-/);
+  assert.equal($('backup-link').hidden, false);
+});
+
 test('an MS2130S is named without a firmware: the page cannot tell which one it runs', () => {
   render(view('connected-s'));
   assert.equal($('card-status').textContent, 'MS2130S (not supported here)');

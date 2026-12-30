@@ -120,3 +120,85 @@ test('connect, backup, verify and write on a simulated card', async () => {
     delete globalThis.window;
   }
 });
+
+test('an erased flash: nothing is saved, it is no backup, and the box still lets the card be written', async () => {
+  const elements = new Map();
+  const element = (id) => {
+    if (!html.includes(`id="${id}"`)) throw new Error(`index.html has no #${id}`);
+    if (!elements.has(id)) {
+      const listeners = {};
+      elements.set(id, {
+        id, hidden: new RegExp(`id="${id}"[^>]*hidden`).test(html),
+        disabled: false, textContent: '', value: '', checked: false, files: [], className: '',
+        addEventListener: (type, fn) => { listeners[type] = fn; },
+        fire: (type) => listeners[type]?.({}),
+        click() { this.clicked = (this.clicked ?? 0) + 1; return listeners.click?.({}); },
+      });
+    }
+    return elements.get(id);
+  };
+  // What a break right after the erase leaves, after a replug: the ROM loader on an empty flash
+  const card = new SimCard({ pid: 0x2130, rom: true });
+  card.flash.fill(0xff);
+  const hid = { requestDevice: async () => [card.hidDevice()], addEventListener() {} };
+  const blobs = [];
+
+  globalThis.document = { getElementById: element };
+  globalThis.window = { isSecureContext: true, addEventListener() {}, confirm: () => true };
+  Object.defineProperty(globalThis, 'navigator', { value: { hid }, configurable: true });
+  const createObjectURL = URL.createObjectURL;
+  URL.createObjectURL = (blob) => { blobs.push(blob); return `blob:test/${blobs.length}`; };
+
+  try {
+    await import('../src/app.js?empty');
+    const $ = element;
+    await $('connect').click();
+    assert.match($('card-status').textContent, /^ROM loader/);
+    $('board').value = 'MS2130';
+    await $('board').fire('change');
+    const image = makeImage(0x2130);
+    $('image').files = [{ name: 'new.bin', arrayBuffer: async () => image.buffer.slice(0) }];
+    await $('image').fire('change');
+    assert.equal($('flash').disabled, true);
+
+    await $('backup').click();
+    assert.equal(blobs.length, 0, 'no file was made');
+    assert.equal($('backup-link').hidden, true);
+    assert.equal($('backup-link').clicked ?? 0, 0, 'no download was started');
+    assert.equal($('backup').textContent, 'Back up', 'not "Back up again": there was no backup');
+    assert.equal($('backup-status').textContent,
+      "The card's flash is empty, so there is nothing to back up and nothing was saved. Tick the box to go on.");
+    assert.equal($('result').className, 'notice warn');
+    assert.match($('result').textContent, /^The flash reads as empty \(FF everywhere\), so this would not be a backup\. Nothing was saved\./);
+    assert.equal($('prog-backup').hidden, true);
+    // not a backup: the write is as locked as before
+    assert.equal($('flash').disabled, true);
+    assert.match($('flash-hint').textContent, /Back up first/);
+    assert.equal($('backup-gate').hidden, false);
+    assert.ok(card.untouched());
+
+    // the box is the way on, and the write goes through
+    $('have-backup').checked = true;
+    await $('have-backup').fire('change');
+    assert.equal($('flash').disabled, false);
+    await $('flash').click();
+    assert.match($('result').textContent, /^Verified: the flash matches the image/);
+    assert.deepEqual(Buffer.from(card.flash.subarray(0, image.length)), Buffer.from(image));
+
+    // a card with something on it is saved as before, bootable or not
+    const half = new SimCard({ pid: 0x2130, rom: true });
+    half.flash.fill(0xff);
+    half.flash.set([7, 7, 7], 0x4000);
+    hid.requestDevice = async () => [half.hidDevice()];
+    await $('connect').click();
+    assert.equal($('backup-status').textContent, 'A card in recovery mode has no working firmware to back up. Tick the box to go on.');
+    await $('backup').click();
+    assert.equal(blobs.length, 1);
+    assert.match($('backup-status').textContent, /^Saved as rom-loader-backup-.*not a firmware that can start/);
+    assert.equal($('flash').disabled, false, 'a backup that was saved unlocks the write, as before');
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
