@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // src/status.js on its own: the status pages and the settings op against simulated cards with
-// status protocol 18, 19, 20 and 21, on both boards, and against stock firmware and
+// status protocol 18, 19, 20, 21 and 22, on both boards, and against stock firmware and
 // the ROM loader, which answer none of it.
 
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import {
   readLive, readHdr, readSettings, setSetting, saveSetting, configOp, statusLines, statusDigest, settingsDigest, extremeNote,
   settingBlocker, startValue, BUILT_IN,
   latencyText, onOffText, jackText, jackDb, jackLevel, valueText, savedText,
-  SETTINGS, LATENCY, UNSET, CFG_SAVED, SAVE_TIMEOUT, WHY_OFF, JACK_0DB, JACK_MIN, JACK_MAX,
+  SETTINGS, LATENCY, SHAPE, NATIVE_MIN_PROTO, UNSET, CFG_SAVED, SAVE_TIMEOUT, WHY_OFF, JACK_0DB, JACK_MIN, JACK_MAX,
 } from '../src/status.js';
 import { SimCard } from './sim.js';
 
@@ -323,6 +323,59 @@ test('extreme needs protocol 20, and is not low', async () => {
     assert.deepEqual(await setSetting(c.transport, 'latency', LATENCY.low, c.ctx), { ok: true, live: 1 });
     assert.equal(statusLines(await readLive(c.transport)).latency, 'Low');
   }
+});
+
+test('native needs protocol 22: the picture 1:1 in the top-left corner, and status page 18', async () => {
+  assert.equal(NATIVE_MIN_PROTO, 22);
+  for (const proto of PROTOS) {
+    const c = await connect({ pid: 0x2131, proto });
+    await assert.rejects(setSetting(c.transport, 'pillarbox', SHAPE.native, c.ctx), (e) => e instanceof Refused && e.message === WHY_OFF.native);
+    assert.equal(c.sent.length, 0, 'refused before any report');
+    assert.equal(c.card.cfg[0x02], 1);
+    // and no line about the picture, because page 18 is not asked for
+    const live = await readLive(c.transport);
+    assert.equal(live.picture, null);
+    assert.equal(statusLines(live).picture, null);
+    assert.ok(!c.card.pagesRead.has(18));
+  }
+  for (const pid of BOARDS) {
+    const c = await connect({ pid, proto: 22, signal: { w: 1280, h: 720, hz: 60, colour: 0, rgbFull: true, bits: 8 },
+      picture: { w: 1920, h: 1080, topLeft: false, oneToOne: false } });
+    // as the card starts: pillarbox, the picture scaled into the middle
+    let live = await readLive(c.transport);
+    assert.deepEqual([...c.card.pagesRead].sort((a, b) => a - b), [0, 1, 3, 4, 8, 9, 13, 15, 16, 18]);
+    assert.deepEqual(live.picture, { width: 1920, height: 1080, topLeft: false, oneToOne: false });
+    assert.equal(statusLines(live).picture, '1920x1080, centred, scaled');
+    // native
+    c.card.picture = null; // what the simulation makes of the setting
+    assert.deepEqual(await setSetting(c.transport, 'pillarbox', SHAPE.native, c.ctx), { ok: true, live: 2 });
+    assert.equal(c.card.cfg[0x02], 2);
+    assert.deepEqual(sets(c.card), [[0x02, 1, 2]]);
+    const s = await readSettings(c.transport, c.ctx);
+    assert.equal(s.items.pillarbox.live, 2);
+    assert.equal(valueText('pillarbox', s.items.pillarbox.live), 'Native');
+    assert.equal(settingsDigest(s.items).replace(/^\d settings\. /, ''), 'Changed since the card started: Picture shape (Native)');
+    live = await readLive(c.transport);
+    assert.equal(statusLines(live).picture, '1280x720, in the top-left corner, 1:1 (not scaled)');
+    // saved, and what the card starts with says so
+    assert.deepEqual(await saveSetting(c.transport, 'pillarbox', c.ctx), { ok: true, saved: 2 });
+    assert.equal(c.card.saved[0x02], 2);
+    assert.equal(savedText('pillarbox', 2), 'Card starts with Native');
+    // ... and back
+    assert.deepEqual(await setSetting(c.transport, 'pillarbox', SHAPE.stretch, c.ctx), { ok: true, live: 0 });
+    assert.equal(valueText('pillarbox', 0), 'Off');
+    assert.equal(valueText('pillarbox', 1), 'On');
+    assert.equal(valueText('pillarbox', 3), 'value 3');
+    // without a picture there is no such line
+    c.card.signal = null;
+    assert.equal(statusLines(await readLive(c.transport)).picture, null);
+    assert.equal(c.card.unanswered, 0);
+  }
+  // a value that is none is not sent to any firmware
+  const c = await connect({ pid: 0x2130, proto: 22 });
+  await assert.rejects(setSetting(c.transport, 'pillarbox', 3, c.ctx), /not a value of this setting/);
+  await assert.rejects(setSetting(c.transport, 'firstcopy', 2, c.ctx), /not a value of this setting/);
+  assert.equal(c.sent.length, 0);
 });
 
 test('a setting is never sent to firmware that lacks it', async () => {

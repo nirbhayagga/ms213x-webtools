@@ -36,6 +36,7 @@ const LIVE = {
   link: 'USB 3 (SuperSpeed)',
   latency: 'Tear-free',
   colour: 'RGB, full range, 8-bit',
+  picture: null, // status protocol 22 or later
   hdr: 'Off',
   clocks: 'Memory 210 MHz, USB bus 250 MHz',
   firmware: 'Build 6bff1cea, commit 412, status protocol 20',
@@ -43,7 +44,7 @@ const LIVE = {
 const setting = (value, saved, same = false, now = null) => ({ shown: true, why: null, value, now, saved, same, note: null });
 const SETTINGS = {
   latency: { ...setting('0', 'Card starts with Tear-free (built in)'), extremeWhy: null },
-  pillarbox: setting('1', 'Card starts with On', true),
+  pillarbox: { ...setting('1', 'Card starts with On', true), nativeWhy: 'Native needs newer firmware on the card.' }, // protocol 20
   firstcopy: setting('1', 'Card starts with On (built in)'),
   hdr: setting('0', 'Card starts with Off (built in)'),
   jack: setting('6', 'Card starts with +6 dB (built in)', false, '+6 dB'),
@@ -232,6 +233,15 @@ export const STATES = {
         firmware: 'Build 103ff9d4, commit 455, status protocol 21' } } }),
     open: ['tools', 'live-more'],
   },
+  'status-native': {
+    about: 'status protocol 22: the picture\'s shape set to Native, and where the picture is in the frame',
+    view: view({ card: OPEN, tools: { ...TOOLS, summary: '1920x1080 at 60 Hz in · YUY2 2560x1440 at 30 fps out · USB 3 · Tear-free latency',
+      settingsSummary: '5 settings. Changed since the card started: Picture shape (Native)',
+      live: { ...LIVE, input: '1920x1080 at 60 Hz', picture: '1920x1080, in the top-left corner, 1:1 (not scaled)',
+        firmware: 'Build c0ffee22, commit 530, status protocol 22' },
+      settings: { ...SETTINGS, pillarbox: { ...setting('2', 'Card starts with On (built in)'), nativeWhy: null } } } }),
+    open: ['tools', 'live-more', 'settings'],
+  },
   'status-slower': {
     about: 'the card sends fewer frames than the program asked for',
     view: view({ card: OPEN, tools: { ...TOOLS, live: { ...LIVE, sending: 'Streaming: YUY2 2560x1440 at 30 fps (60 asked for)',
@@ -241,7 +251,7 @@ export const STATES = {
   'status-newer-firmware': {
     about: 'firmware newer than this page: a value it has no name for is shown as its number',
     view: view({ card: OPEN, tools: { ...TOOLS,
-      live: { ...LIVE, clocks: 'Memory value 5, USB bus value 3', firmware: 'Build 9a41c7e2, commit 502, status protocol 22' } } }),
+      live: { ...LIVE, clocks: 'Memory value 5, USB bus value 3', firmware: 'Build 9a41c7e2, commit 502, status protocol 23' } } }),
     open: ['tools', 'live-more'],
   },
   'status-failed': {

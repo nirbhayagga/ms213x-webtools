@@ -37,22 +37,23 @@
 //             (a <details> each): nothing here opens or closes them.
 //             summary   the one line next to "Card status", useful while it is closed
 //             ready     the card is one that has status and settings: the rest is shown
-//             live      null | { input, sending, link, latency, colour, hdr, clocks, firmware }
-//                       the first four are shown at once, the rest under "More"; colour, hdr
-//                       and clocks are null when the card has no such line
+//             live      null | { input, sending, link, latency, colour, picture, hdr, clocks, firmware }
+//                       the first four are shown at once, the rest under "More"; colour, picture,
+//                       hdr and clocks are null when the card has no such line
 //             error     null | text: the last read failed
 //             auto      the "Every 2 seconds" box
 //             settingsSummary  the one line next to "Settings"
 //             noSave    null | text: why nothing can be saved on this card
 //             settings  null | { latency, pillarbox, firstcopy, hdr, jack }, each
-//                       { shown, why, value, now, saved, same, note, extremeWhy }
+//                       { shown, why, value, now, saved, same, note, extremeWhy, nativeWhy }
 //                       shown = the board has it, why = null | why the control is off,
 //                       value = what the control is set to (a jack level in dB, -74 = muted),
 //                       now = null | the live value in words, where the control cannot say it,
 //                       saved = what the card starts with, in words, same = that is the live
 //                       value and was saved (nothing to save),
 //                       note = null | { kind, text } about the last change,
-//                       extremeWhy (latency) = null | why "Extreme" cannot be chosen
+//                       extremeWhy (latency) = null | why "Extreme" cannot be chosen,
+//                       nativeWhy (pillarbox) = null | why "Native" cannot be chosen
 //             busy 'setting' = a setting is being changed
 
 import { LINKS } from './links.js';
@@ -323,8 +324,8 @@ export function render(v) {
   show('live-more', !!t.live);
   if (t.live) {
     for (const line of ['input', 'sending', 'link', 'latency', 'firmware']) text(`live-${line}`, t.live[line]);
-    for (const line of ['colour', 'hdr', 'clocks']) {
-      show(`live-${line}-row`, t.live[line] !== null);
+    for (const line of ['colour', 'picture', 'hdr', 'clocks']) {
+      show(`live-${line}-row`, (t.live[line] ?? null) !== null);
       text(`live-${line}`, t.live[line] ?? '');
     }
   }
@@ -354,8 +355,8 @@ export function render(v) {
     // nothing to save when the card already starts with this value
     show(`save-${name}`, !s.why && !s.same && !t.noSave);
     $(`save-${name}`).disabled = !!busy || !!s.why || !!s.same || !!t.noSave;
-    show(`why-${name}`, !!s.why || !!s.extremeWhy);
-    text(`why-${name}`, s.why ?? s.extremeWhy ?? '');
+    show(`why-${name}`, !!s.why || !!s.extremeWhy || !!s.nativeWhy);
+    text(`why-${name}`, s.why ?? s.extremeWhy ?? s.nativeWhy ?? '');
     show(`note-${name}`, !!s.note);
     if (s.note) {
       $(`note-${name}`).className = `msg ${s.note.kind}`;
@@ -364,6 +365,7 @@ export function render(v) {
   }
   $('lat-extreme').disabled = !!t.settings?.latency?.extremeWhy;
   show('extreme-warn', !t.settings?.latency?.extremeWhy);
+  $('shape-native').disabled = !!t.settings?.pillarbox?.nativeWhy;
 
   // Which step is where
   const steps = [

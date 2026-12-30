@@ -328,6 +328,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <summary>More</summary>
         <dl id="more-facts" class="facts">
           <div id="live-colour-row" hidden><dt>Colour</dt><dd id="live-colour"></dd></div>
+          <div id="live-picture-row" hidden><dt>Picture in the frame</dt><dd id="live-picture"></dd></div>
           <div id="live-hdr-row" hidden><dt>HDR</dt><dd id="live-hdr"></dd></div>
           <div id="live-clocks-row" hidden><dt>Clocks</dt><dd id="live-clocks"></dd></div>
           <div><dt>Firmware</dt><dd id="live-firmware"></dd></div>
@@ -368,7 +369,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
       <div id="row-pillarbox" class="setting" hidden>
         <div class="row">
           <label for="set-pillarbox">Keep the picture's shape</label>
-          <select id="set-pillarbox"><option value="1">On</option><option value="0">Off</option></select>
+          <select id="set-pillarbox"><option value="1">On</option><option value="0">Off</option><option id="shape-native" value="2">Native (1:1)</option></select>
           <span id="now-pillarbox" class="now" hidden></span>
           <span id="saved-pillarbox" class="saved"></span>
           <button id="save-pillarbox" type="button" class="link">Save as default</button>
@@ -377,7 +378,9 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
         <p id="note-pillarbox" class="msg" role="status" hidden></p>
         <details class="more what">
           <summary>What is this?</summary>
-          <p class="hint">On adds black bars when the input and the output have different shapes. Off stretches the picture.</p>
+          <p class="hint">On adds black bars when the input and the output have different shapes. Off stretches the picture.
+            Native doesn't scale at all: the input sits pixel for pixel in the top-left corner, and a larger input is
+            fitted there.</p>
         </details>
       </div>
       <div id="row-firstcopy" class="setting" hidden>

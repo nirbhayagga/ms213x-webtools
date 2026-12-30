@@ -118,10 +118,13 @@ test('status and settings on simulated cards', async () => {
       assert.equal($(`set-${name}`).disabled, false, name);
       assert.equal($(`save-${name}`).disabled, false, name);
       assert.equal($(`save-${name}`).hidden, false, name);
-      assert.equal($(`why-${name}`).hidden, true, name);
+      // the one value this firmware lacks is off with its reason: Native needs protocol 22
+      assert.equal($(`why-${name}`).hidden, name !== 'pillarbox', name);
       assert.equal($(`note-${name}`).hidden, true, name);
       assert.match($(`saved-${name}`).textContent, /^Card starts with .* \(built in\)$/, name);
     }
+    assert.equal($('why-pillarbox').textContent, 'Native needs newer firmware on the card.');
+    assert.equal($('shape-native').disabled, true);
     assert.deepEqual(NAMES.map((n) => $(`set-${n}`).value), ['0', '1', '1', '0', '6']);
     assert.equal($('now-jack').textContent, '+6 dB');
     assert.deepEqual(NAMES.filter((n) => !$(`now-${n}`).hidden), ['jack']);
@@ -547,13 +550,50 @@ test('status and settings on simulated cards', async () => {
     assert.equal($('live-clocks').textContent, 'Memory 210 MHz, USB bus 250 MHz');
     assert.deepEqual(STATES['status-60fps'].view.tools.live.clocks, 'Memory 273 MHz, USB bus 309 MHz');
 
+    // ---- Status protocol 22: the native layout, and where the picture is in the frame ----
+    assert.equal($('shape-native').disabled, true, 'not on protocol 21');
+    assert.equal($('why-pillarbox').hidden, false);
+    assert.equal($('why-pillarbox').textContent, 'Native needs newer firmware on the card.');
+    assert.equal($('live-picture-row').hidden, true);
+    assert.ok(!fast.pagesRead.has(18));
+    await change('pillarbox', 2); // the stand-in lets a choice through an option that is off
+    assert.equal(fast.cfg[0x02], 1);
+    assert.deepEqual(sets(fast), []);
+    assert.equal($('set-pillarbox').value, '1', 'the control is back on what the card has');
+    assert.equal($('note-pillarbox').textContent, 'Not changed. Native needs newer firmware on the card.');
+    const p22 = new SimCard({ pid: 0x2130, kind: 'open', proto: 22, signal: { w: 1920, h: 1080, hz: 60, colour: 0, rgbFull: true },
+      stream: { on: true, frame: 15, fps: 30 } });
+    await connectTo(p22);
+    assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 22');
+    assert.ok(p22.pagesRead.has(18));
+    assert.equal($('shape-native').disabled, false);
+    assert.equal($('why-pillarbox').hidden, true);
+    assert.equal($('live-picture-row').hidden, false);
+    assert.equal($('live-picture').textContent, '1920x1080, centred, scaled');
+    assert.equal($('set-pillarbox').value, '1');
+    await change('pillarbox', 2);
+    assert.equal(p22.cfg[0x02], 2);
+    assert.deepEqual(sets(p22), [[0x02, 1, 2]]);
+    assert.equal($('set-pillarbox').value, '2');
+    assert.equal($('now-pillarbox').hidden, true, 'the list has an entry for it');
+    assert.equal($('note-pillarbox').hidden, true);
+    assert.equal($('live-picture').textContent, '1920x1080, in the top-left corner, 1:1 (not scaled)');
+    assert.equal($('settings-status').textContent, '3 settings. Changed since the card started: Picture shape (Native)');
+    assert.equal($('live-picture').textContent, STATES['status-native'].view.tools.live.picture);
+    await $('save-pillarbox').click();
+    assert.equal(p22.saved[0x02], 2);
+    assert.equal($('note-pillarbox').textContent, 'Saved: the card starts with Native.');
+    assert.equal($('saved-pillarbox').textContent, 'Saved as default');
+    assert.equal(p22.unanswered, 0);
+
     // ---- Firmware newer than this page: values without a name are shown as numbers ----
-    const newer = new SimCard({ pid: 0x2131, kind: 'open', proto: 22, cfg: { 0x01: 3 }, sdramClock: 5, usbClock: 3,
+    const newer = new SimCard({ pid: 0x2131, kind: 'open', proto: 23, cfg: { 0x01: 3 }, sdramClock: 5, usbClock: 3,
       stream: { on: true, frame: 15, fps: 60 } });
     await connectTo(newer);
     assert.equal($('live-clocks').textContent, 'Memory value 5, USB bus value 3');
     assert.equal($('live-sending').textContent, 'Streaming: YUY2 2560x1440 at 60 fps');
-    assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 22');
+    assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 23');
+    assert.equal(STATES['status-newer-firmware'].view.tools.live.firmware.slice(-18), 'status protocol 23', 'above what the page knows');
     assert.equal($('now-latency').hidden, false, 'a value the list has no entry for is said in words');
     assert.equal($('now-latency').textContent, 'value 3');
     assert.equal($('lat-extreme').disabled, false);

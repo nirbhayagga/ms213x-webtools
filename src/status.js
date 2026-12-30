@@ -5,7 +5,7 @@
 // config_op, latency_cmd, setting_cmd, jack_level_cmd). The layouts are those of
 // docs/registers.md there, "USB HID Vendor Protocol": the 0xA1 status pages and op 0xA2.
 //
-// Reading: status pages 4, 0, 1, 3, 8, 9, 13, 15 and 16, and A2 key 0 0 for each setting.
+// Reading: status pages 4, 0, 1, 3, 8, 9, 13, 15, 16 and 18, and A2 key 0 0 for each setting.
 // Writing: A2 with one of the keys in SETTINGS, live or saved (key | 0x80), and nothing else.
 // No register, no flash address, no EDID, no debug op, and none of the pages that hold the flash's
 // unique ID (5, 6, 10), which is the card's USB serial number.
@@ -23,8 +23,10 @@ export const UNSET = 0xff; // a saved default that was never saved: the built-in
 export const SAVE_TIMEOUT = 3000; // a save can erase a flash sector first
 export const STORE_MIN_PROTO = 5;
 export const EXTREME_MIN_PROTO = 20;
+export const NATIVE_MIN_PROTO = 22; // pillarbox value 2 and status page 18, MS2130 / MS2131
 
 export const LATENCY = Object.freeze({ tearfree: 0, low: 1, extreme: 2 });
+export const SHAPE = Object.freeze({ stretch: 0, keep: 1, native: 2 }); // key 0x02, "pillarbox"
 export const JACK_0DB = 0x79; // 1 dB steps
 export const JACK_MIN = 0x30; // -73 dB, mute below
 export const JACK_MAX = 0x7f; // +6 dB
@@ -51,6 +53,7 @@ export const WHY_OFF = Object.freeze({
   unknown: "The firmware on the card doesn't have this setting.",
   jack: 'This card has no 3.5 mm output that the firmware can set.',
   extreme: 'Extreme needs newer firmware on the card.',
+  native: 'Native needs newer firmware on the card.',
   store: "This card can't save settings: its flash is too small.",
   noStore: 'The firmware on the card is from before saved settings.',
 });
@@ -95,6 +98,8 @@ export async function configOp(transport, key, set, val = 0) {
  *            screen = null | 'nosignal' | 'range': what a stream shows instead of the input
  *   clocks   { sdram, tested, passed, usb }: sdram and usb are the raw values, null when the
  *            protocol does not have them
+ *   picture  where the input is in the frame that goes out (status page 18, protocol >= 22):
+ *            { width, height, topLeft, oneToOne }, or null when the firmware does not say
  * Every field is a number or a flag as the card gave it: the texts are made below.
  */
 export async function readLive(transport) {
@@ -110,6 +115,7 @@ export async function readLive(transport) {
   const range = await page(13, 7);
   const fit = await page(15, 11);
   const raw = await page(16, 11);
+  const layout = await page(18, NATIVE_MIN_PROTO);
   const flags = sig[0];
   const locked = (flags & 0x01) !== 0;
   let width = le16(sig, 1);
@@ -151,6 +157,9 @@ export async function readLive(transport) {
       passed: !!peak && (peak[3] & 0x80) !== 0,
       usb: peak && proto >= 20 ? peak[4] : null,
     },
+    picture: layout && le16(layout, 0)
+      ? { width: le16(layout, 0), height: le16(layout, 2), topLeft: (layout[4] & 0x01) !== 0, oneToOne: (layout[4] & 0x02) !== 0 }
+      : null,
   };
 }
 
@@ -221,6 +230,7 @@ function validValue(name, value) {
   if (!Number.isInteger(value)) return false;
   if (name === 'latency') return value >= 0 && value <= 2;
   if (name === 'jack') return value === 0 || (value >= JACK_MIN && value <= JACK_MAX);
+  if (name === 'pillarbox') return value >= 0 && value <= 2;
   return value === 0 || value === 1;
 }
 
@@ -235,14 +245,15 @@ async function knownOrRefuse(transport, name, ctx) {
 
 /**
  * Set the live value of one setting. Nothing is sent that the firmware cannot take: a setting of
- * another board or a newer protocol, "extreme" before protocol 20 and a value outside the
- * setting's range throw Refused before any report, and a key the card says it does not know
+ * another board or a newer protocol, "extreme" before protocol 20, "native" before protocol 22
+ * and a value outside the setting's range throw Refused before any report, and a key the card says it does not know
  * throws it after that one question.
  * Returns { ok, live }: live is what the card says it has now, ok whether that is what was asked.
  */
 export async function setSetting(transport, name, value, ctx) {
   if (!SETTINGS[name] || !validValue(name, value)) throw new Refused('That is not a value of this setting.');
   if (name === 'latency' && value === LATENCY.extreme && ctx.proto < EXTREME_MIN_PROTO) throw new Refused(WHY_OFF.extreme);
+  if (name === 'pillarbox' && value === SHAPE.native && ctx.proto < NATIVE_MIN_PROTO) throw new Refused(WHY_OFF.native);
   await knownOrRefuse(transport, name, ctx);
   const r = await configOp(transport, SETTINGS[name].key, true, value);
   if (!r) throw new Refused(WHY_OFF.unknown);
@@ -295,9 +306,15 @@ export function jackText(v) {
   return `${db > 0 ? '+' : ''}${db} dB`;
 }
 
+/** "Keep the picture's shape": native (protocol >= 22) puts the input 1:1 in the top-left corner */
+export function shapeText(v) {
+  return ['Off', 'On', 'Native'][v] ?? unknown(v);
+}
+
 export function valueText(name, v) {
   if (name === 'latency') return latencyText(v);
   if (name === 'jack') return jackText(v);
+  if (name === 'pillarbox') return shapeText(v);
   return onOffText(v);
 }
 
@@ -402,10 +419,17 @@ function clocksText(live) {
   return parts.join(', ');
 }
 
+/** Where the input is in the frame that is sent, or null without a picture or when the firmware does not say */
+function pictureText(live) {
+  const p = live.picture;
+  if (!p || !live.input.locked) return null;
+  return `${p.width}x${p.height}, ${p.topLeft ? 'in the top-left corner' : 'centred'}, ${p.oneToOne ? '1:1 (not scaled)' : 'scaled'}`;
+}
+
 /**
  * The lines of the status panel for a result of readLive():
- * { input, sending, link, latency, colour, clocks }. colour is null without a picture, clocks when
- * the firmware does not say.
+ * { input, sending, link, latency, colour, picture, clocks }. colour is null without a picture,
+ * picture and clocks when the firmware does not say.
  */
 export function statusLines(live) {
   return {
@@ -414,6 +438,7 @@ export function statusLines(live) {
     link: live.usb.superSpeed ? 'USB 3 (SuperSpeed)' : 'USB 2 (High-Speed)',
     latency: live.latency === null ? 'Low (fixed in this firmware)' : latencyText(live.latency),
     colour: colourText(live),
+    picture: pictureText(live),
     clocks: clocksText(live),
   };
 }

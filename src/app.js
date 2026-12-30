@@ -17,7 +17,7 @@ import { waitForRestart } from './reconnect.js';
 import { loadIndex, fetchHosted } from './hosted.js';
 import {
   readLive, readHdr, readSettings, setSetting, saveSetting, statusLines, statusDigest, settingsDigest, extremeNote, valueText,
-  savedText, onOffText, jackDb, jackLevel, LATENCY, EXTREME_MIN_PROTO, WHY_OFF,
+  savedText, onOffText, jackDb, jackLevel, LATENCY, EXTREME_MIN_PROTO, NATIVE_MIN_PROTO, WHY_OFF,
 } from './status.js';
 import { $, render, progress, elapsed, log, lastResult, clearResult, setup, unfold, SETTING_NAMES } from './ui.js';
 
@@ -107,6 +107,9 @@ function toolsView() {
     settings.latency.extremeWhy = state.status.proto < EXTREME_MIN_PROTO ? WHY_OFF.extreme : null;
     const note = extremeNote(state.live);
     if (note && !settings.latency.note) settings.latency.note = { kind: 'info', text: note };
+  }
+  if (settings?.pillarbox?.shown && !settings.pillarbox.why) {
+    settings.pillarbox.nativeWhy = state.status.proto < NATIVE_MIN_PROTO ? WHY_OFF.native : null;
   }
   const unread = 'Not read yet. Open this to read the card.';
   return {

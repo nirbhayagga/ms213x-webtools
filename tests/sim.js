@@ -43,7 +43,8 @@ function domError(name, message) {
  *               sent = the rate the output really runs at when that is not fps; timing: false =
  *               status page 8 says nothing)
  *   superSpeed  the USB link
- *   cfg         the live settings by key; saved: the saved ones (a key that is missing = 0xFF)
+ *   cfg         the live settings by key; saved: the saved ones (a key that is missing = 0xFF).
+ *               Key 0x02 (pillarbox) takes 2 = native from protocol 22 on; before, 2 acts as 1
  *   store       status page 12 d0: 0 = the flash is too small to save, 1 = empty, 2 = loaded
  *   codec       an MS2131 with the jack codec (key 0x08 is known)
  *   saveResult  the result byte of the next saves (0 = they work)
@@ -53,6 +54,9 @@ function domError(name, message) {
  *               while a 2560x1440 YUY2 stream of more than 40 fps runs on USB 3 from an input of
  *               about 41 to 61 Hz, with the USB bus at 309 MHz (value 2) for inputs above 52 Hz
  *   stuck       live keys that answer but keep their value, like a setting the card turns down
+ *   picture     status page 18 (protocol >= 22): { w, h, topLeft, oneToOne }. Left out, it is the
+ *               input's size, in the top-left corner and 1:1 with the native layout, else centred
+ *               and scaled (the real firmware works the size out from the output too)
  * configOps lists every A2 report that arrived as [key, set, val], pagesRead every status page that
  * was asked for, and unanswered counts the reports that arrived while the answer of the one before
  * was still unread.
@@ -61,7 +65,7 @@ export class SimCard {
   constructor({ pid = 0x2130, kind = 'open', rom = false, proto = 19, reload = pid === 0x2130 || pid === 0x2131, ff10 = 2,
     reloadResult = null, returns = 'firmware', signal = { w: 1920, h: 1080, hz: 60, colour: 0, rgbFull: true, bits: 8 },
     stream = {}, superSpeed = true, cfg = {}, saved = {}, store = 2, codec = pid === 0x2131, saveResult = 0,
-    sdramClock = null, usbClock = null, sdramTest = 0, stuck = [] } = {}) {
+    sdramClock = null, usbClock = null, sdramTest = 0, stuck = [], picture = null } = {}) {
     this.boardPid = pid;
     this.kind = kind;
     this.rom = rom;
@@ -83,6 +87,7 @@ export class SimCard {
     this.usbClock = usbClock;
     this.sdramTest = sdramTest;
     this.stuck = stuck;
+    this.picture = picture;
     this.configOps = [];
     this.pagesRead = new Set(); // every status page that was asked for
     this.unanswered = 0;
@@ -164,7 +169,7 @@ export class SimCard {
     return 0;
   }
 
-  /** Status pages 0, 1, 3, 8, 9, 12, 13, 15 and 16 (hid_status_page in src/usb_hid.c), d0..d5 into p */
+  /** Status pages 0, 1, 3, 8, 9, 12, 13, 15, 16 and 18 (hid_status_page in src/usb_hid.c), d0..d5 into p */
   #statusPage(page, p) {
     const sig = this.signal;
     const st = this.stream;
@@ -209,6 +214,15 @@ export class SimCard {
     } else if (page === 16 && this.proto >= 11) {
       le(0, sig?.rawW ?? sig?.w ?? 0, 2);
       le(2, sig?.rawH ?? sig?.h ?? 0, 2);
+    } else if (page === 18 && this.proto >= 22) {
+      const native = this.cfg[0x02] === 2;
+      const pic = this.picture ?? (sig ? { w: sig.w, h: sig.h, topLeft: native, oneToOne: native } : null);
+      if (pic) {
+        le(0, pic.w, 2);
+        le(2, pic.h, 2);
+        p[4] = (pic.topLeft ? 0x01 : 0) | (pic.oneToOne ? 0x02 : 0);
+      }
+      p[5] = this.cfg[0x02];
     }
   }
 
@@ -234,7 +248,7 @@ export class SimCard {
         if (!this.store) this.resp[4] = 1;
         else if (this.saveResult) this.resp[4] = this.saveResult;
         else if (val === 0xff) delete this.saved[live];
-        else this.saved[live] = live === 0x08 || (live === 0x01 && val === 2) ? val : val ? 1 : 0;
+        else this.saved[live] = live === 0x08 || (live === 0x01 && val === 2) || (live === 0x02 && val === 2 && this.proto >= 22) ? val : val ? 1 : 0;
       }
       this.resp[2] = this.saved[live] ?? 0xff;
       return;
@@ -242,6 +256,7 @@ export class SimCard {
     if (set && !this.stuck.includes(live)) {
       if (live === 0x01) this.cfg[live] = val === 2 && this.proto >= 20 ? 2 : val ? 1 : 0;
       else if (live === 0x08) this.cfg[live] = Math.min(val, 0x7f);
+      else if (live === 0x02) this.cfg[live] = val === 2 && this.proto >= 22 ? 2 : val ? 1 : 0; // native: protocol >= 22, else as 1
       else this.cfg[live] = val ? 1 : 0;
     }
     this.resp[2] = this.cfg[live];

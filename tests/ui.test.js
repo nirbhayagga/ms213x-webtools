@@ -197,7 +197,8 @@ test('card status and settings: two sections that open', () => {
   const first = page.html.slice(page.html.indexOf('id="live-facts"'), page.html.indexOf('id="live-more"'));
   assert.deepEqual([...first.matchAll(/<dd id="live-([a-z]+)"/g)].map((m) => m[1]), ['input', 'sending', 'link', 'latency']);
   const more = page.html.slice(page.html.indexOf('id="live-more"'), page.html.indexOf('id="refresh"'));
-  assert.deepEqual([...more.matchAll(/<dd id="live-([a-z]+)"/g)].map((m) => m[1]), ['colour', 'hdr', 'clocks', 'firmware']);
+  assert.deepEqual([...more.matchAll(/<dd id="live-([a-z]+)"/g)].map((m) => m[1]), ['colour', 'picture', 'hdr', 'clocks', 'firmware']);
+  assert.equal($('live-picture-row').hidden, true, 'no such line before status protocol 22');
   assert.equal($('live-colour').textContent, 'RGB, full range, 8-bit');
   assert.equal($('live-hdr-row').hidden, false);
   assert.equal($('live-clocks').textContent, 'Memory 210 MHz, USB bus 250 MHz');
@@ -218,9 +219,20 @@ test('card status and settings: two sections that open', () => {
   assert.equal($('refresh').disabled, false);
   for (const name of names) {
     assert.equal($(`set-${name}`).disabled, false, name);
-    assert.equal($(`why-${name}`).hidden, true, name);
+    // the demo's card has status protocol 20: Native is off, and the row says why
+    assert.equal($(`why-${name}`).hidden, name !== 'pillarbox', name);
     assert.equal($(`note-${name}`).hidden, true, name);
   }
+  assert.equal($('why-pillarbox').textContent, 'Native needs newer firmware on the card.');
+  assert.equal($('shape-native').disabled, true);
+  render(view('status-native'));
+  assert.equal($('shape-native').disabled, false);
+  assert.equal($('why-pillarbox').hidden, true);
+  assert.equal($('set-pillarbox').value, '2');
+  assert.equal($('live-picture-row').hidden, false);
+  assert.equal($('live-picture').textContent, '1920x1080, in the top-left corner, 1:1 (not scaled)');
+  assert.match(page.html, /<option id="shape-native" value="2">Native \(1:1\)<\/option>/);
+  render(view('status'));
   // the warning about Extreme is on the page itself, in the row, not behind "What is this?"
   assert.match(page.html, /<option id="lat-extreme" value="2">Extreme \(overclocks\)<\/option>/);
   assert.equal($('extreme-warn').hidden, false);
