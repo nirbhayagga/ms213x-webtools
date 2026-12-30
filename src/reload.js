@@ -87,7 +87,7 @@ export const WHY_NOT = Object.freeze({
   error: 'The restart command did not get through.',
 });
 
-/** What the result codes of the op mean (RELOAD_ERR_* in src/usb_hid.c), in a sentence each */
+/** What the result codes of the op mean (RELOAD_ERR_* in src/hid_cmd.c), in a sentence each */
 export const REFUSALS = Object.freeze({
   1: 'The firmware on the card cannot restart the card by itself.',
   2: 'The card did not accept the restart command.',

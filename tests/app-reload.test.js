@@ -35,8 +35,7 @@ test('write and restart on a simulated card', async () => {
     await import('../src/app.js');
     assert.equal($('step-1').className, 'step is-open is-current');
     assert.equal($('link-firmware').href, 'https://github.com/columna1/open-ms213x');
-    assert.equal($('link-project').hidden, false);
-    assert.equal($('project-unset').hidden, true);
+    assert.equal($('link-project').href, 'https://github.com/nirbhayagga/ms213x-webtools');
     assert.match($('page-version').textContent, /^\d+\.\d+\.\d+$/);
     assert.match($('log').textContent, /^[^\n]*  ms213x web tools \d+\.\d+\.\d+\n/, 'the log starts with the version of the page');
 

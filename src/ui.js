@@ -462,14 +462,11 @@ export function unfold(n) {
 export function setup() {
   for (const [id, url] of [['link-firmware', LINKS.firmware], ['link-firmware-top', LINKS.firmware], ['link-releases', LINKS.releases],
     ['link-releases-pick', LINKS.releases], ['link-project', LINKS.project]]) {
-    if (!url) continue;
     const a = $(id);
     a.href = url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
   }
-  show('link-project', !!LINKS.project);
-  show('project-unset', !LINKS.project);
   text('page-version', VERSION);
   log(`ms213x web tools ${VERSION}`); // first in the log: a bug report then says which page it was
   $('copy-log').addEventListener('click', copyLog);

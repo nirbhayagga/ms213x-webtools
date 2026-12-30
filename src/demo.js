@@ -17,9 +17,10 @@ const S = { text: 'MS2130S (not supported here)', board: 'MS2130S', firmware: 'u
 
 const SAVED = { made: true, ticked: false, name: 'ms2131-backup-20260101-120000.bin', bytes: 65536, valid: true };
 const NOT_SAVED = { made: false, ticked: false };
-const IMAGE = { name: 'open-ms2130-ms2131.bin', text: 'open-ms2130-ms2131.bin: 63284 bytes, valid image, for the MS2131.',
-  len: 63284, board: 'MS2131', pid: 0x2131, hasCatch: true };
-const IMAGE_2130 = { name: 'open-ms2130-ms2130.bin', text: 'open-ms2130-ms2130.bin: 61040 bytes, valid image, for the MS2130.',
+// Named as the files of a release are (pinned/, scripts/fetch-firmware.mjs)
+const IMAGE = { name: 'open_ms2131-v0.4.0-pre.1.bin', text: 'open_ms2131-v0.4.0-pre.1.bin: 63263 bytes, valid image, for the MS2131.',
+  len: 63263, board: 'MS2131', pid: 0x2131, hasCatch: true };
+const IMAGE_2130 = { name: 'open_ms2130-v0.3.0.bin', text: 'open_ms2130-v0.3.0.bin: 61040 bytes, valid image, for the MS2130.',
   len: 61040, board: 'MS2130', pid: 0x2130, hasCatch: false };
 const TIMES = 'Write 11.1 s, read 17.2 s.';
 
@@ -125,7 +126,7 @@ export const STATES = {
     about: 'the latest release, downloaded and checked',
     view: view({ card: OPEN, backup: NOT_SAVED, restart: CAN, source: 'release',
       hosted: { pending: false, release: 'v0.3.0', main: '9046e9e, 2026-12-25' },
-      image: { ...IMAGE, name: 'open_ms2131-v0.3.0.bin', text: 'Latest release v0.3.0: open_ms2131-v0.3.0.bin, 63284 bytes, valid image, for the MS2131.',
+      image: { ...IMAGE, name: 'open_ms2131-v0.3.0.bin', text: 'Latest release v0.3.0: open_ms2131-v0.3.0.bin, 63263 bytes, valid image, for the MS2131.',
         check: 'Passed. The checksum matches the release on GitHub.' } }),
   },
   'image-chosen-stock': {
@@ -139,11 +140,11 @@ export const STATES = {
   },
   'verify-same': {
     about: 'compare: the card holds the file',
-    view: ready({ verifyResult: { kind: 'ok', text: 'The card matches open-ms2130-ms2131.bin.' } }),
+    view: ready({ verifyResult: { kind: 'ok', text: 'The card matches open_ms2131-v0.4.0-pre.1.bin.' } }),
   },
   'verify-different': {
     about: 'compare: the card holds something else',
-    view: ready({ verifyResult: { kind: 'bad', text: "The card doesn't match open-ms2130-ms2131.bin. First difference: 0x00030: flash 02, image 12." } }),
+    view: ready({ verifyResult: { kind: 'bad', text: "The card doesn't match open_ms2131-v0.4.0-pre.1.bin. First difference: 0x00030: flash 02, image 12." } }),
   },
   writing: {
     about: 'a write in progress',

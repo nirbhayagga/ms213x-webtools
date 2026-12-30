@@ -58,7 +58,7 @@ test('after a write that failed, step 4 says so instead of "Ready to write"', ()
   assert.equal([...page.html.matchAll(/class="danger"/g)].length, 1, 'the only red button');
   // while the next try runs, the line is about that one
   render(view('failed-write', { outcome: null, busy: 'write' }));
-  assert.match($('flash-hint').textContent, /^Writing open-ms2130-ms2131\.bin to the MS2131\.$/);
+  assert.match($('flash-hint').textContent, /^Writing open_ms2131-v0\.4\.0-pre\.1\.bin to the MS2131\.$/);
   // the card has left: what to do first comes first, the box with the way back stays
   render(view('failed-write', { card: null }));
   assert.equal($('flash-hint').textContent, 'Connect a card first.');
@@ -68,7 +68,7 @@ test('after a write that failed, step 4 says so instead of "Ready to write"', ()
   assert.equal($('out-rom').hidden, false);
   // without a failure nothing changed
   render(view('image-chosen'));
-  assert.equal($('flash-hint').textContent, 'Ready to write open-ms2130-ms2131.bin to the MS2131.');
+  assert.equal($('flash-hint').textContent, 'Ready to write open_ms2131-v0.4.0-pre.1.bin to the MS2131.');
   assert.equal($('flash').textContent, 'Write firmware');
 });
 
@@ -77,7 +77,7 @@ test('after a write that was checked, the write options are put away', () => {
     render(view(name));
     assert.equal($('body-4').hidden, true, name);
     assert.equal($('flash').disabled, true, name);
-    assert.equal($('flash-hint').textContent, 'open-ms2130-ms2131.bin is on the MS2131.', name);
+    assert.equal($('flash-hint').textContent, 'open_ms2131-v0.4.0-pre.1.bin is on the MS2131.', name);
     assert.equal($('step-4').className, 'step is-done', name);
     assert.equal($('step-5').className, 'step is-done', name);
     assert.equal($('done-hint').hidden, true, name);
@@ -90,7 +90,7 @@ test('after a write that was checked, the write options are put away', () => {
   // the card left with the restart: the write is still done, and there is nothing to write to
   render(view('done-check'));
   assert.equal($('body-4').hidden, true);
-  assert.equal($('flash-hint').textContent, 'open-ms2130-ms2131.bin was written and checked.');
+  assert.equal($('flash-hint').textContent, 'open_ms2131-v0.4.0-pre.1.bin was written and checked.');
   assert.equal($('step-4').className, 'step is-done');
   assert.equal($('state-4').textContent, 'Done');
   assert.equal($('step-1').className, 'step is-open is-current');
@@ -217,6 +217,7 @@ test('the footer and the log say which version of the page this is', () => {
   assert.equal($('page-version').textContent, VERSION);
   assert.match($('log').textContent, new RegExp(`^\\S+.*  ms213x web tools ${VERSION.replace(/\./g, '\\.')}\\n$`));
   assert.equal($('link-project').href, 'https://github.com/nirbhayagga/ms213x-webtools');
+  assert.ok(!page.html.includes('not published yet'));
 });
 
 test('card status and settings: two sections that open', () => {

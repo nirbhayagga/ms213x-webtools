@@ -24,7 +24,7 @@ function domError(name, message) {
  * after replug(), whatever kind it is.
  *
  * open-ms213x also answers status pages (A1) and, from status protocol 19 on an MS2131, the
- * restart through the ROM's flash loader (A4 go 'L' 'D', hid_handle_reload in src/usb_hid.c):
+ * restart through the ROM's flash loader (A4 go 'L' 'D', hid_handle_reload in src/hid_cmd.c):
  *   proto         the status protocol version it reports (page 4 d0)
  *   reload        page 4 d4 bit 2, "this build can restart"; default: on an MS2130 and an MS2131
  *   ff10          the register the firmware looks at; anything but 2 gives result 5
@@ -34,7 +34,7 @@ function domError(name, message) {
  * A card on a SimHid leaves and comes back there; without one it just stops answering.
  *
  * open-ms213x also answers the status pages of the status panel and the settings op (A2 key set
- * val -> [A2, key, value, known, result], hid_handle_config in src/usb_hid.c), as far as its
+ * val -> [A2, key, value, known, result], hid_handle_config in src/hid_cmd.c), as far as its
  * status protocol and its board have them. Stock firmware and the ROM loader answer none of it.
  *   signal      what is on HDMI IN: null = nothing, else { w, h, hz, colour, rgbFull, bits,
  *               noFrames, state, rawW, rawH }
@@ -175,7 +175,7 @@ export class SimCard {
     return 0;
   }
 
-  /** Status pages 0, 1, 3, 8, 9, 12, 13, 15, 16 and 18 (hid_status_page in src/usb_hid.c), d0..d5 into p */
+  /** Status pages 0, 1, 3, 8, 9, 12, 13, 15, 16 and 18 (the 0xA1 pages in src/hid_cmd.c), d0..d5 into p */
   #statusPage(page, p) {
     const sig = this.signal;
     const st = this.stream;

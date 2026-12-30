@@ -9,6 +9,6 @@ export const LINKS = Object.freeze({
   firmware: 'https://github.com/columna1/open-ms213x',
   releases: 'https://github.com/columna1/open-ms213x/releases',
   releaseApi: 'https://api.github.com/repos/columna1/open-ms213x/releases',
-  // PROJECT LINK: the repository of this page. Not set yet: the footer says so while this is null.
+  // PROJECT LINK: the repository of this page
   project: 'https://github.com/nirbhayagga/ms213x-webtools',
 });
