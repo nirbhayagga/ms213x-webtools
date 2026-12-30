@@ -13,7 +13,7 @@ const OPEN_OLD = { ...OPEN, build: { id: '1f3a9c20', count: 371, dirty: false },
 const OPEN_2130 = { ...OPEN, text: 'MS2130, running open-ms213x', board: 'MS2130' };
 const STOCK = { text: 'MS2131, running the stock firmware', board: 'MS2131', firmware: 'stock', s: false, build: null, canRestart: false };
 const ROM = { text: 'ROM loader (MS2130 or MS2131, it cannot tell which)', board: null, firmware: 'rom', s: false, build: null, canRestart: false };
-const S = { text: 'MS2130S, running the stock firmware', board: 'MS2130S', firmware: 'stock', s: true, build: null, canRestart: false };
+const S = { text: 'MS2130S (not supported here)', board: 'MS2130S', firmware: 'unknown', s: true, build: null, canRestart: false };
 
 const SAVED = { made: true, ticked: false, name: 'ms2131-backup-20260101-120000.bin', bytes: 65536, valid: true };
 const NOT_SAVED = { made: false, ticked: false };

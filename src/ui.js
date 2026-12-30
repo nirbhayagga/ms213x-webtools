@@ -11,7 +11,8 @@
 //   env       { webhid, secure, demo }
 //   busy      null | 'backup' | 'verify' | 'write' | 'restart'
 //   card      null | { text, board, firmware, s, build, canRestart }
-//             board = 'MS2130' | 'MS2131' | 'MS2130S' | null, firmware = 'open-ms2130' | 'stock' | 'rom',
+//             board = 'MS2130' | 'MS2131' | 'MS2130S' | null,
+//             firmware = 'open-ms2130' | 'stock' | 'rom' | 'unknown' (an S board: it cannot be told),
 //             build = null | { id, count, dirty }
 //   cardGone  what to say instead of "No card connected." (or null)
 //   connectError  null | { text, linux }

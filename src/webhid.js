@@ -57,23 +57,26 @@ export function featureShape(device) {
 
 /**
  * What a HIDDevice is: null = not a card, else
- * { s, board, firmware, shape } with firmware 'open-ms2130' | 'stock' | 'rom'.
+ * { s, board, firmware, shape } with firmware 'open-ms2130' | 'stock' | 'rom' | 'unknown'.
  * The native tool prints the manufacturer and product strings; WebHID only has the product
  * name, and stock cards carry many names. The report ID tells the two apart: open-ms213x
- * declares one, the stock firmware of the MS2130 and MS2131 does not.
+ * declares one, the stock firmware of the MS2130 and MS2131 does not. On an MS2130S or MS2131S
+ * both declare one, so there the page cannot tell and says 'unknown'.
  */
 export function identify(device) {
   const card = findCard(device.vendorId, device.productId);
   if (!card) return null;
   const shape = featureShape(device);
   let firmware = 'rom';
-  if (card.board) firmware = !card.s && shape && shape.reportId !== 0 ? 'open-ms2130' : 'stock';
+  if (card.board) firmware = card.s ? 'unknown' : shape && shape.reportId !== 0 ? 'open-ms2130' : 'stock';
   return { ...card, firmware, shape };
 }
 
 export function describe(info) {
   const fw = { 'open-ms2130': 'running open-ms213x', stock: 'running the stock firmware', rom: 'in the ROM loader' }[info.firmware];
   if (!info.board) return info.s ? 'ROM loader of an MS2130S or MS2131S' : 'ROM loader (MS2130 or MS2131, it cannot tell which)';
+  // No firmware is named for an S board: stock and open-ms213x look the same from here
+  if (info.s || !fw) return `${info.board.name} (not supported here)`;
   return `${info.board.name}, ${fw}`;
 }
 

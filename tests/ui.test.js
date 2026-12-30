@@ -132,6 +132,15 @@ test('a card in recovery mode is not pushed to back up', () => {
   }
 });
 
+test('an MS2130S is named without a firmware: the page cannot tell which one it runs', () => {
+  render(view('connected-s'));
+  assert.equal($('card-status').textContent, 'MS2130S (not supported here)');
+  assert.equal($('s-note').hidden, false);
+  assert.equal($('card-panel').hidden, true);
+  assert.equal($('backup').disabled, true);
+  assert.equal($('tools-status').textContent, "The MS2130S and MS2131S aren't supported here.");
+});
+
 test('card status and settings: two sections that open', () => {
   const names = ['latency', 'pillarbox', 'firstcopy', 'hdr', 'jack'];
   const rows = () => names.filter((n) => !$(`row-${n}`).hidden);

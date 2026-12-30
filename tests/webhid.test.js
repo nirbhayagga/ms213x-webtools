@@ -58,7 +58,13 @@ test('what a card is: board and firmware', () => {
   assert.deepEqual(what(new SimCard({ pid: 0x2131, kind: 'open' })), ['MS2131', 'open-ms2130', 1]);
   assert.deepEqual(what(new SimCard({ pid: 0x2131, kind: 'stock' })), ['MS2131', 'stock', 0]);
   assert.deepEqual(what(new SimCard({ rom: true })), [null, 'rom', 0]);
-  assert.deepEqual(what(new SimCard({ pid: 0x2132, kind: 'stock' })), ['MS2130S', 'stock', 1]);
+  // an S board declares a report ID with either firmware, so the page names none
+  for (const kind of ['stock', 'open']) {
+    assert.deepEqual(what(new SimCard({ pid: 0x2132, kind })), ['MS2130S', 'unknown', 1]);
+    assert.deepEqual(what(new SimCard({ pid: 0x2133, kind })), ['MS2131S', 'unknown', 1]);
+    assert.equal(describe(identify(new SimCard({ pid: 0x2132, kind }).hidDevice())), 'MS2130S (not supported here)');
+    assert.equal(describe(identify(new SimCard({ pid: 0x2133, kind }).hidDevice())), 'MS2131S (not supported here)');
+  }
   assert.equal(identify({ vendorId: 0x046d, productId: 0xc52b, collections: [] }), null);
   assert.equal(describe(identify(new SimCard({ pid: 0x2131, kind: 'stock' }).hidDevice())), 'MS2131, running the stock firmware');
   assert.match(describe(identify(new SimCard({ rom: true }).hidDevice())), /^ROM loader/);
