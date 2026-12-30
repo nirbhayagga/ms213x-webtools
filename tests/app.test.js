@@ -154,6 +154,7 @@ test('an erased flash: nothing is saved, it is no backup, and the box still lets
     const $ = element;
     await $('connect').click();
     assert.match($('card-status').textContent, /^ROM loader/);
+    assert.equal($('board-hint').hidden, true, 'an empty flash gives no hint about the board');
     $('board').value = 'MS2130';
     await $('board').fire('change');
     const image = makeImage(0x2130);

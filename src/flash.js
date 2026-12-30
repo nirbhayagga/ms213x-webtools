@@ -2,6 +2,8 @@
 //
 // The three operations of the page: backup, verify and flash. Ported from main() and
 // keep_serial() of tools/open_ms2130_flash.c of open-ms213x, for its "HID only" build.
+// looksLikeMs2131() is the page's own: a look at a card in the ROM loader, which cannot say
+// which board it is.
 // Pure logic over a transport (see src/protocol.js); nothing here touches the browser.
 //
 // Every operation takes
@@ -100,6 +102,21 @@ function compare(got, img, target, verifyOnly) {
     imageByte: img.d[i],
     message: `DIFFERENT at 0x${hex(i, 5)}: flash ${hex(got[i], 2)}, image ${hex(img.d[i], 2)}`,
   };
+}
+
+/**
+ * Does the flash of a card in the ROM loader hold what looks like an MS2131's serial number?
+ * The loader cannot say which board it is on, and a card written as an MS2130 loses that number.
+ * Only the reads a backup starts with: the pin set-up, the first bytes, and the one page the
+ * number is in. Nothing is written. Returns true or false and never the number itself.
+ * Throws Refused or FlashError like the operations; the caller then has no hint to give.
+ */
+export async function looksLikeMs2131(transport, card, opts = {}) {
+  refuseS(card);
+  if (card.board) throw new Refused('REFUSED: only a card in the ROM loader needs this look.');
+  const proto = await begin(transport, card, opts);
+  const off = SERIAL_ADDR % PAGE;
+  return isSerial(await proto.read(SERIAL_ADDR - off, PAGE), off);
 }
 
 /**

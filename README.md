@@ -14,7 +14,7 @@ This is a separate project, not part of open-ms213x and not affiliated with Macr
 
 The page has five steps. The current one is highlighted, later ones are locked and say what they're waiting for, finished ones show their result.
 
-1. **Connect**: shows which board the card is and what's on it: open-ms213x (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers).
+1. **Connect**: shows which board the card is and what's on it: open-ms213x (with its build ID), the stock firmware, or nothing (the card is in recovery mode, where the chip's built-in ROM loader answers). For a card in recovery mode, which cannot say which board it is, the page looks whether the flash holds what looks like an MS2131's serial number and says so as a hint; you still choose the board.
 2. **Back up**: reads the whole firmware (64 KiB) and saves it as a file through the browser's download. A flash that reads as empty (`FF` everywhere) is not saved and does not count as a backup, as in the native tool.
 3. **Choose firmware**: a firmware file from your computer, or, where the page is published with them, the latest release or a tested build of main or pre-release (see [Hosted images](#hosted-images)). The page checks it as soon as you choose it, says which board it's for, and warns right away if that isn't the connected card. "Compare with the card" is here too: it tells you whether the card already has that file, and where the first difference is. It writes nothing.
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
@@ -218,6 +218,7 @@ The protocol and every check also run against simulated cards in the [tests](#te
 | `connected-open-old` | open-ms213x from before the restart feature |
 | `connected-stock` | an MS2131 with the stock firmware |
 | `connected-rom` | a card with no firmware (ROM loader), board not chosen yet |
+| `connected-rom-hint` | a card in recovery mode whose flash holds what looks like an MS2131 serial number, with MS2130 chosen: the warning |
 | `connected-s` | an MS2130S, which the page refuses |
 | `backing-up` | a backup being read |
 | `backed-up` | the backup was saved |
@@ -302,7 +303,7 @@ For the restart, the simulated open-ms213x card answers status pages (protocol 1
 | `src/webhid.js` | the WebHID transport: USB IDs, the report ID and length from the card's report descriptor, errors in plain words |
 | `src/protocol.js` | the slow HID protocol: pin set-up, read, erase, write with the header page last |
 | `src/image.js` | image checks: header, length, checksums, which board an image is for |
-| `src/flash.js` | the three operations: backup, verify, write (with the serial number of the MS2131) |
+| `src/flash.js` | the three operations: backup, verify, write (with the serial number of the MS2131), and the look at a card in recovery mode for the board hint |
 | `tests/` | the simulated cards and the tests |
 
 `protocol.js`, `image.js`, `flash.js`, `reload.js` and `status.js` know nothing about the browser. They take a transport with `set(cmd, timeoutMs)` and `get()` for one 8-byte feature report, so the same code runs in the page and in the tests.

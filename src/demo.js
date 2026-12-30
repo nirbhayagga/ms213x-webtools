@@ -107,6 +107,11 @@ export const STATES = {
   'connected-open-old': { about: 'open-ms213x from before the restart feature', view: view({ card: OPEN_OLD }) },
   'connected-stock': { about: 'an MS2131 with the stock firmware', view: view({ card: STOCK }) },
   'connected-rom': { about: 'a card with no firmware (ROM loader), board not chosen yet', view: view({ card: ROM }) },
+  'connected-rom-hint': {
+    about: 'a card in recovery mode whose flash holds what looks like an MS2131 serial number, with MS2130 chosen',
+    view: view({ card: { ...ROM, looksMs2131: true }, forced: 'MS2130' }),
+    after: () => { $('board-details').open = true; },
+  },
   'connected-s': { about: 'an MS2130S, which the page refuses', view: view({ card: S }) },
   'backing-up': {
     about: 'a backup being read',

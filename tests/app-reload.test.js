@@ -23,7 +23,8 @@ test('write and restart on a simulated card', async () => {
   hid.plug(card, false);
 
   globalThis.document = { getElementById: $ };
-  globalThis.window = { isSecureContext: true, addEventListener() {}, confirm: () => true };
+  const confirms = [];
+  globalThis.window = { isSecureContext: true, addEventListener() {}, confirm: (t) => { confirms.push(t); return true; } };
   Object.defineProperty(globalThis, 'navigator', { value: { hid }, configurable: true });
   const outcomes = ['restarted', 'replug', 'check', 'refused', 'trouble', 'broken', 'unread', 'mismatch', 'rom'];
   const shownOutcome = () => outcomes.filter((k) => !$(`out-${k}`).hidden);
@@ -172,14 +173,43 @@ test('write and restart on a simulated card', async () => {
     assert.match($('card-status').textContent, /^ROM loader/);
     assert.equal($('rom-note').hidden, false);
     assert.equal($('restart-row').hidden, true);
+    // The loader cannot say which board this is, but the flash still holds the serial number of an
+    // MS2131: a hint, and the board is not chosen for the person
+    assert.equal($('board-hint').hidden, false);
+    assert.equal($('board-hint-warn').hidden, true);
+    assert.equal($('board').value, '');
+    assert.equal($('card-board').textContent, 'Unknown. Choose it below.');
+    assert.match($('log').textContent, /  The card's flash holds what looks like an MS2131 serial number, so it is likely an MS2131\.\n/);
+    const writesBefore = [card.erases, card.writes];
     await tick('have-backup', true);
     assert.equal($('flash').disabled, true);
     assert.match($('flash-hint').textContent, /Choose the board first/);
+    // MS2130 chosen against the hint: a warning, and nothing is locked. The file is for the MS2131,
+    // so this write is refused by the image check as it always was; the question before it says
+    // what the choice would cost
+    $('board').value = 'MS2130';
+    await $('board').fire('change');
+    assert.equal($('board-hint').hidden, true);
+    assert.equal($('board-hint-warn').hidden, false);
+    assert.equal($('flash').disabled, false);
+    confirms.length = 0;
+    await $('flash').click();
+    assert.match(confirms[0], /^Write new\.bin to the MS2130\?/);
+    assert.match(confirms[0], /looks like an MS2131 serial number\. Writing it as an MS2130 erases that number\.$/);
+    assert.deepEqual(shownOutcome(), ['refused']);
+    assert.deepEqual([card.erases, card.writes], writesBefore);
+    assert.equal($('board-hint-warn').hidden, false, 'nothing was erased: the hint still holds');
     $('board').value = 'MS2131';
     await $('board').fire('change');
+    assert.equal($('board-hint').hidden, false);
+    assert.equal($('board-hint-warn').hidden, true);
     assert.equal($('restart-opt').disabled, true);
+    confirms.length = 0;
     await $('flash').click();
+    assert.ok(!/serial number/.test(confirms[0]));
     assert.deepEqual(shownOutcome(), ['replug']);
+    assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], sn, 'written as an MS2131, the number is kept');
+    assert.equal($('board-hint').hidden, true, 'the flash was written: the hint was about what was there before');
 
     // nothing on the page shows the serial number
     assert.ok(!page.shown().includes('31415926') && !/03 ?01 ?04 ?01/.test(page.shown()));

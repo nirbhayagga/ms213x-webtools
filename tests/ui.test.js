@@ -153,6 +153,37 @@ test('a flash that reads as empty is no backup: step 2 says so and the write sta
   assert.equal($('backup-link').hidden, false);
 });
 
+test('recovery mode: a flash that looks like an MS2131 gives a hint, and a warning when MS2130 is chosen', () => {
+  const rom = STATES['connected-rom'].view.card;
+  const shown = () => [$('board-hint').hidden, $('board-hint-warn').hidden];
+  // no hint without the look, or when it found nothing
+  render(view('connected-rom'));
+  assert.deepEqual(shown(), [true, true]);
+  render(view('connected-rom', { card: { ...rom, looksMs2131: false }, forced: 'MS2130' }));
+  assert.deepEqual(shown(), [true, true]);
+  // the hint, and the board is still not chosen for the person
+  render(view('connected-rom', { card: { ...rom, looksMs2131: true } }));
+  assert.deepEqual(shown(), [false, true]);
+  assert.equal($('card-board').textContent, 'Unknown. Choose it below.');
+  assert.equal($('step-1').className, 'step is-open is-current');
+  render(view('connected-rom', { card: { ...rom, looksMs2131: true }, forced: 'MS2131' }));
+  assert.deepEqual(shown(), [false, true]);
+  // MS2130 chosen against the hint: a warning, and nothing is locked by it
+  render(view('connected-rom-hint', { image: STATES['image-wrong-board'].view.image, backup: { made: false, ticked: true } }));
+  assert.deepEqual(shown(), [true, false]);
+  assert.equal($('card-board').textContent, 'MS2130 (your choice)');
+  assert.equal($('board').disabled, false);
+  assert.equal($('flash').disabled, false, 'a hint never blocks the write');
+  // the texts say what is at stake, and never a number
+  const hint = page.html.match(/<p id="board-hint"[^>]*>([\s\S]*?)<\/p>/)[1].replace(/\s+/g, ' ');
+  const warn = page.html.match(/<p id="board-hint-warn"[^>]*>([\s\S]*?)<\/p>/)[1].replace(/\s+/g, ' ');
+  assert.equal(hint, "This card's flash holds what looks like an MS2131 serial number, so it is likely an MS2131.");
+  assert.match(warn, /Writing it as an MS2130 would erase that serial number\./);
+  // only in recovery mode: a card that runs firmware says what it is
+  render(view('connected-open', { card: { ...STATES['connected-open'].view.card, looksMs2131: true }, forced: 'MS2130' }));
+  assert.deepEqual(shown(), [true, true]);
+});
+
 test('an MS2130S is named without a firmware: the page cannot tell which one it runs', () => {
   render(view('connected-s'));
   assert.equal($('card-status').textContent, 'MS2130S (not supported here)');

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { backup, verify, flash } from '../src/flash.js';
+import { backup, verify, flash, looksLikeMs2131 } from '../src/flash.js';
 import { BOARDS, FLASH_LEN, SERIAL_ADDR, Refused, FlashError, findCard } from '../src/protocol.js';
 import { identify, WebHidTransport } from '../src/webhid.js';
 import { SimCard, makeImage, fixChecksums, fastClock } from './sim.js';
@@ -439,4 +439,39 @@ test('USB IDs', () => {
   assert.deepEqual(findCard(0x345f, 0x0001), { s: true, board: null });
   assert.equal(findCard(0x534d, 0x2109), null);
   assert.equal(findCard(0x046d, 0x2130), null);
+});
+
+test('a card in the ROM loader: does its flash hold what looks like an MS2131 serial number?', async () => {
+  const look = async (card) => {
+    const c = await connect(card);
+    const found = await looksLikeMs2131(c.transport, c.info, c.opts);
+    assert.deepEqual(c.lines, [], 'nothing is logged, least of all the number');
+    assert.ok(card.untouched());
+    assert.equal(card.badReports, 0);
+    return found;
+  };
+  // what a write that broke off on open-ms213x leaves: no header, the serial number page written first
+  const rom = new SimCard({ pid: 0x2131, rom: true });
+  rom.flash.fill(0xff);
+  rom.flash.set([0, 1, 2, 3, 4, 5, 6, 9], SERIAL_ADDR);
+  assert.equal(await look(rom), true, 'only true or false comes back');
+  // one byte that is no digit, or an erased flash: no hint
+  rom.flash[SERIAL_ADDR + 7] = 10;
+  assert.equal(await look(rom), false);
+  rom.flash.fill(0xff);
+  assert.equal(await look(rom), false);
+  // only one page is read for it, after the pin set-up and the first bytes
+  const counted = new SimCard({ rom: true });
+  counted.flash.fill(0xff);
+  const c = await connect(counted);
+  let pages = 0;
+  const set = c.transport.set.bind(c.transport);
+  c.transport.set = (cmd, ms) => { if (cmd[0] === 0xf7 && cmd[1]) pages++; assert.ok(![0xfe, 0xf8].includes(cmd[0])); return set(cmd, ms); };
+  await looksLikeMs2131(c.transport, c.info, c.opts);
+  assert.equal(pages, 2, 'page 0 for the check, and the page of the serial number');
+  // a card that runs firmware says which board it is, and an S board is not read at all
+  for (const card of [makeCard(0x2131), makeCard(0x2130, 'stock'), new SimCard({ pid: 0x2132, kind: 'stock' }), new SimCard({ pid: 1, rom: false })]) {
+    const x = await connect(card);
+    await assert.rejects(looksLikeMs2131(x.transport, x.info, x.opts), Refused);
+  }
 });

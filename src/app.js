@@ -10,7 +10,7 @@
 
 import { boardByName, boardByPid, Refused } from './protocol.js';
 import { loadImage } from './image.js';
-import { backup, verify, flash } from './flash.js';
+import { backup, verify, flash, looksLikeMs2131 } from './flash.js';
 import { hasWebHid, requestCard, openDevice, identify, describe } from './webhid.js';
 import { readStatus, startImage, restartCard, imageHasCatch, cardBlocker, statusBlocker, whyNotText, WHY_NOT } from './reload.js';
 import { waitForRestart } from './reconnect.js';
@@ -24,6 +24,7 @@ import { $, render, progress, elapsed, log, lastResult, clearResult, setup, unfo
 const state = {
   device: null,
   info: null, // { s, board, firmware, shape }
+  looksMs2131: null, // a card in recovery mode: does its flash hold what looks like an MS2131's serial number? null = not known
   transport: null,
   status: null, // what open-ms213x says about itself (readStatus), or null
   live: null, // what the card sees and sends (readLive of src/status.js), or null
@@ -33,7 +34,7 @@ const state = {
   notes: {}, // per setting: { kind, text } about the last change
   auto: false, // the "Refresh every 2 seconds" box
   stale: false, // another card, or the same one restarted, since live and settings were read
-  busy: null, // 'backup' | 'verify' | 'write' | 'restart' | 'setting'
+  busy: null, // 'backup' | 'verify' | 'write' | 'restart' | 'setting' | 'look'
   restarting: false, // the card is leaving USB because the page asked it to
   backupMade: false, // a backup of the connected card was read in this session
   backupFile: null, // { name, bytes, valid }
@@ -143,6 +144,7 @@ function paint() {
       s: info.s,
       build: state.status?.build ?? null,
       canRestart: restartAbility(false).can,
+      looksMs2131: info.firmware === 'rom' && state.looksMs2131 === true,
     },
     cardGone: state.cardGone,
     connectError: state.connectError,
@@ -171,7 +173,7 @@ function forgetTools() {
 }
 
 function forget(why) {
-  state.device = state.info = state.transport = state.status = null;
+  state.device = state.info = state.transport = state.status = state.looksMs2131 = null;
   forgetTools();
   state.backupMade = state.backupEmpty = false;
   state.backupFile = state.backupError = null;
@@ -184,7 +186,7 @@ async function adopt(card, sameCard) {
   state.device = card.device;
   state.info = card.info;
   state.transport = card.transport;
-  state.status = null;
+  state.status = state.looksMs2131 = null;
   forgetTools();
   state.stale = true;
   state.cardGone = null;
@@ -361,6 +363,31 @@ function onSave(name) {
   });
 }
 
+/**
+ * A card in recovery mode cannot say which board it is, and one written as an MS2130 loses the
+ * serial number an MS2131 keeps in its flash. So the page looks whether such a number is there,
+ * with the reads a backup starts with, and shows a hint next to the board choice. Only a hint:
+ * nothing is chosen or locked by it, and the number itself is never kept, shown or logged.
+ * Without an answer there is simply no hint.
+ */
+async function lookAtRecoveryCard() {
+  const info = state.info;
+  const transport = state.transport;
+  if (state.busy || !transport || info?.firmware !== 'rom' || info.s) return;
+  state.busy = 'look';
+  paint();
+  try {
+    await idle();
+    const found = await looksLikeMs2131(transport, info);
+    if (state.transport === transport) state.looksMs2131 = found;
+    if (found) log("The card's flash holds what looks like an MS2131 serial number, so it is likely an MS2131.");
+  } catch (e) {
+    log(`No hint about the board: the card's flash couldn't be read (${plain(e.message || e)})`);
+  } finally {
+    state.busy = null;
+  }
+}
+
 async function onConnect() {
   if (state.busy) return;
   clearResult();
@@ -369,6 +396,7 @@ async function onConnect() {
     const card = await requestCard();
     if (!card) return; // the chooser was closed: what was connected stays
     await adopt(card, false);
+    await lookAtRecoveryCard();
     await refresh();
     syncHosted(); // not awaited: the page shows the card while a download for it runs
     if (card.info.s) {
@@ -648,9 +676,12 @@ function onFlash() {
   if (state.outcome && DONE.includes(state.outcome.kind)) return undefined; // off as well: "Write another file" first
   const target = forcedBoard() ?? state.info?.board;
   const name = state.image.name;
+  // The hint of lookAtRecoveryCard(), said once more where it matters. Still the person's choice.
+  const losesSerial = state.info.firmware === 'rom' && state.looksMs2131 === true && target?.pid === 0x2130;
   const ok = window.confirm(
     `Write ${name} to the ${target ? target.name : 'card'}?\n\n` +
-    "This erases the card first. Don't unplug it or close this tab until the page says it's done.",
+    "This erases the card first. Don't unplug it or close this tab until the page says it's done." +
+    (losesSerial ? "\n\nThis card's flash holds what looks like an MS2131 serial number. Writing it as an MS2130 erases that number." : ''),
   );
   if (!ok) return undefined;
   state.outcome = state.verifyResult = null;
@@ -662,7 +693,14 @@ function onFlash() {
   };
   return run('write', 'Checking the card and erasing it', onProgress, async (opts) => {
     const bytes = state.image.bytes;
-    const r = await flash(state.transport, state.info, bytes, { ...opts, fileName: name });
+    let r;
+    try {
+      r = await flash(state.transport, state.info, bytes, { ...opts, fileName: name });
+    } catch (e) {
+      if (e.afterErase || e.afterWrite) state.looksMs2131 = null; // the flash was erased: the hint is about what was there
+      throw e;
+    }
+    state.looksMs2131 = null;
     const times = `Write ${r.writeSeconds.toFixed(1)} s, read ${r.readSeconds.toFixed(1)} s`;
     if (!r.ok) {
       progress('write', null);

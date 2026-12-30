@@ -10,10 +10,12 @@
 // A view:
 //   env       { webhid, secure, demo }
 //   busy      null | 'backup' | 'verify' | 'write' | 'restart'
-//   card      null | { text, board, firmware, s, build, canRestart }
+//   card      null | { text, board, firmware, s, build, canRestart, looksMs2131 }
 //             board = 'MS2130' | 'MS2131' | 'MS2130S' | null,
 //             firmware = 'open-ms2130' | 'stock' | 'rom' | 'unknown' (an S board: it cannot be told),
-//             build = null | { id, count, dirty }
+//             build = null | { id, count, dirty },
+//             looksMs2131 = a card in recovery mode whose flash holds what looks like an MS2131's
+//             serial number: a hint for choosing the board, never a choice
 //   cardGone  what to say instead of "No card connected." (or null)
 //   connectError  null | { text, linux }
 //   restartNote   null | { kind, text }       about the "Restart the card" button
@@ -218,6 +220,9 @@ export function render(v) {
   }
   const rom = supported && card.firmware === 'rom';
   show('rom-note', rom);
+  // Only a hint: the board stays the person's choice, and nothing is locked by it
+  show('board-hint', rom && !!card.looksMs2131 && v.forced !== 'MS2130');
+  show('board-hint-warn', rom && !!card.looksMs2131 && v.forced === 'MS2130');
   show('s-note', !!card && card.s);
   show('board-details', supported);
   text('board-summary', rom ? 'Choose the board' : 'Wrong board?');
