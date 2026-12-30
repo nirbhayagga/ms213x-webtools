@@ -37,6 +37,8 @@ test('write and restart on a simulated card', async () => {
     assert.equal($('link-firmware').href, 'https://github.com/columna1/open-ms213x');
     assert.equal($('link-project').hidden, false);
     assert.equal($('project-unset').hidden, true);
+    assert.match($('page-version').textContent, /^\d+\.\d+\.\d+$/);
+    assert.match($('log').textContent, /^[^\n]*  ms213x web tools \d+\.\d+\.\d+\n/, 'the log starts with the version of the page');
 
     // Connect: the card panel says what it is and that it can restart by itself
     await $('connect').click();

@@ -12,16 +12,17 @@ const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf
 const imports = (source) => [...source.matchAll(/\bimport\b[^'"]*['"]([^'"]+)['"]/g)].map((m) => m[1]);
 
 test('the demo route cannot reach a device', () => {
-  // What the demo loads: main.js -> demo.js -> ui.js -> links.js, and nothing else
+  // What the demo loads: main.js -> demo.js -> ui.js -> links.js and version.js, and nothing else
   assert.deepEqual(imports(read('src/demo.js')), ['./ui.js']);
-  assert.deepEqual(imports(read('src/ui.js')), ['./links.js']);
+  assert.deepEqual(imports(read('src/ui.js')), ['./links.js', './version.js']);
   assert.deepEqual(imports(read('src/links.js')), []);
+  assert.deepEqual(imports(read('src/version.js')), []);
   const main = read('src/main.js');
   assert.deepEqual(imports(main).sort(), ['./app.js', './demo.js']);
   assert.match(main, /if \(demo !== null\) import\('\.\/demo\.js'\)[^\n]*\nelse import\('\.\/app\.js'\);/);
   assert.match(html, /<script type="module" src="src\/main\.js"><\/script>/);
   assert.equal([...html.matchAll(/<script/g)].length, 1);
-  for (const name of ['src/demo.js', 'src/ui.js', 'src/links.js', 'src/main.js']) {
+  for (const name of ['src/demo.js', 'src/ui.js', 'src/links.js', 'src/version.js', 'src/main.js']) {
     const code = read(name).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.ok(!/\.hid\b|requestDevice|getDevices|FeatureReport|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(code), name);
   }

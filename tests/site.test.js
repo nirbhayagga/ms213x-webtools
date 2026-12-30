@@ -136,6 +136,15 @@ test('collecting needs firmware/ unless it is told otherwise, and never writes o
   assert.throws(() => parseArgs(['site']), /usage/);
 });
 
+test('the version the page shows is the one in package.json', async () => {
+  // package.json is not part of the site, so the page has its own copy in src/version.js
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const { VERSION } = await import('../src/version.js');
+  assert.equal(VERSION, pkg.version);
+  assert.ok(existsSync(join(site, 'src', 'version.js')), 'published with the page');
+  assert.match(read('index.html'), /version <span id="page-version"><\/span>/);
+});
+
 test('the build command publishes what this test looks at', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   // tests first, so a failing test publishes nothing; then the firmware, then the one list of files

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // src/ui.js on its own: what step 2, 4 and 5 show after a write that failed, after one that was
-// checked, and for a card in recovery mode. The views are the demo's, changed where needed.
+// checked, and for a card in recovery mode; the board hint there, an empty flash, the same build
+// after a restart, and the page's version. The views are the demo's, changed where needed.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,8 @@ import { makePage } from './page.js';
 const page = makePage();
 const $ = page.$;
 globalThis.document = { getElementById: $ };
-const { render } = await import('../src/ui.js');
+const { render, setup } = await import('../src/ui.js');
+const { VERSION } = await import('../src/version.js');
 const { STATES } = await import('../src/demo.js');
 const view = (name, over = {}) => ({ ...STATES[name].view, ...over });
 
@@ -206,6 +208,15 @@ test('an MS2130S is named without a firmware: the page cannot tell which one it 
   assert.equal($('card-panel').hidden, true);
   assert.equal($('backup').disabled, true);
   assert.equal($('tools-status').textContent, "The MS2130S and MS2131S aren't supported here.");
+});
+
+test('the footer and the log say which version of the page this is', () => {
+  $('log').textContent = '';
+  setup();
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
+  assert.equal($('page-version').textContent, VERSION);
+  assert.match($('log').textContent, new RegExp(`^\\S+.*  ms213x web tools ${VERSION.replace(/\./g, '\\.')}\\n$`));
+  assert.equal($('link-project').href, 'https://github.com/nirbhayagga/ms213x-webtools');
 });
 
 test('card status and settings: two sections that open', () => {

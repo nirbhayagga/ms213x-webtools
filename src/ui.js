@@ -61,6 +61,7 @@
 //             busy 'setting' = a setting is being changed
 
 import { LINKS } from './links.js';
+import { VERSION } from './version.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -457,7 +458,7 @@ export function unfold(n) {
   unfolded[n] = true;
 }
 
-/** The parts of the page that never change: the links and the copy button */
+/** The parts of the page that never change: the links, the page's version and the copy button */
 export function setup() {
   for (const [id, url] of [['link-firmware', LINKS.firmware], ['link-firmware-top', LINKS.firmware], ['link-releases', LINKS.releases],
     ['link-releases-pick', LINKS.releases], ['link-project', LINKS.project]]) {
@@ -469,6 +470,8 @@ export function setup() {
   }
   show('link-project', !!LINKS.project);
   show('project-unset', !LINKS.project);
+  text('page-version', VERSION);
+  log(`ms213x web tools ${VERSION}`); // first in the log: a bug report then says which page it was
   $('copy-log').addEventListener('click', copyLog);
   for (const n of [2, 3]) {
     $(`toggle-${n}`).addEventListener('click', () => {

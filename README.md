@@ -20,7 +20,7 @@ The page has five steps. The current one is highlighted, later ones are locked a
 4. **Write**: erases the card, writes the file (header page last), reads everything back and compares. Progress shows what's happening and the time so far. A bar at the bottom says not to unplug, only while the write runs. A write that was refused or failed is shown here, with how to recover; the step's one line then says what went wrong, and "Write again" stays.
 5. **Done**: what happened and what to do next. Either the card restarted by itself and is running the new firmware (the page names the build before and after, and says so when the two are the same), or you unplug it and plug it back in. After a write that was checked, step 4 puts its options away and only names the file that's on the card. "Write another file" here opens steps 3 and 4 again; so does choosing another file in step 3.
 
-"Details" at the bottom has the log in the native tool's words, with a copy button. It never contains a serial number.
+"Details" at the bottom has the log in the native tool's words, with a copy button. It starts with the page's own version, which the footer shows too. It never contains a serial number.
 
 ### Status and settings
 
@@ -288,6 +288,7 @@ For the restart, the simulated open-ms213x card answers status pages (protocol 1
 | `src/ui.js` | what the page shows for a given state; the only file that sets texts and classes |
 | `src/demo.js` | the made-up states of `?demo=` |
 | `src/links.js` | every outside address the page links to or asks, and `project`, the link to this page's own repository |
+| `src/version.js` | the page's version, for the footer and the log (a test keeps it the same as `package.json`) |
 | `src/hosted.js` | "Latest release" and "Latest main build": the index, the download, the checksums |
 | `scripts/fetch-firmware.mjs` | fills `firmware/` for publishing (not used by the page) |
 | `scripts/pin-main.mjs` | checks a CI build of main, or a pre-release, and puts it into `pinned/` (run by hand) |
