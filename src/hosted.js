@@ -7,9 +7,10 @@
 // firmware/index.json (scripts/fetch-firmware.mjs). This module reads that index, downloads the
 // image for one board and checks it:
 //   - its size and SHA-256 against the index, always;
-//   - for a release also against the checksum GitHub lists for that release, when GitHub answers.
-//     That one is independent of this page's host. When GitHub cannot be asked the image is still
-//     used, and the result says that this check was skipped.
+//   - for a release, and for a pinned pre-release (which is a release on GitHub too, with a
+//     tag), also against the checksum GitHub lists for that release, when GitHub answers.
+//     That one is independent of this page's host. When GitHub cannot be asked, or lists no
+//     checksum, the image is still used, and the result says that this check was skipped.
 // A file that fails a check is never handed on. What comes out goes through loadImage() and the
 // board check in src/app.js, like a file from the disk.
 //
@@ -128,10 +129,12 @@ async function getJson(url, fetchFn) {
  * The SHA-256 GitHub lists for one file of the release `tag`.
  * Returns { sha256, why, newer }: sha256 is null when GitHub could not be asked or lists none
  * (why says which), newer is the tag of the latest release when that is another one.
+ * latest = false asks for the tag at once: GitHub's "latest" is never a pre-release, so for one
+ * it would only say that an older release is "newer".
  */
-export async function githubDigest(tag, name, fetchFn = globalThis.fetch) {
+export async function githubDigest(tag, name, fetchFn = globalThis.fetch, { latest = true } = {}) {
   try {
-    let release = await getJson(`${LINKS.releaseApi}/latest`, fetchFn);
+    let release = latest ? await getJson(`${LINKS.releaseApi}/latest`, fetchFn) : null;
     let newer = null;
     if (release?.tag_name !== tag) {
       if (typeof release?.tag_name === 'string' && TAG.test(release.tag_name)) newer = release.tag_name;
@@ -176,15 +179,15 @@ export async function fetchHosted(index, channel, board, { fetchFn = globalThis.
 
   const notes = [];
   let check = "Passed. The checksum matches this page's list.";
-  if (channel === 'release') {
-    const gh = await githubDigest(entry.tag, file.name, fetchFn);
+  if (channel === 'release' || entry.tag) {
+    const gh = await githubDigest(entry.tag, file.name, fetchFn, { latest: channel === 'release' });
     if (gh.newer) notes.push(`GitHub's latest release is ${gh.newer}; this page still has ${entry.tag}.`);
     if (gh.sha256 && gh.sha256 !== sum) {
       throw new HostedError(`${file.name} on this page isn't the file GitHub has for ${entry.tag}, so it won't be used. ` +
         'Get the file from the releases page instead.');
     }
     if (gh.sha256) {
-      check = 'Passed. The checksum matches the release on GitHub.';
+      check = `Passed. The checksum matches the ${what} on GitHub.`;
     } else {
       check = "Passed. The checksum matches this page's list. The second check against GitHub was skipped.";
       notes.push(`The check against GitHub was skipped: ${gh.why}.`);

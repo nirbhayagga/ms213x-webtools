@@ -111,7 +111,7 @@ The page sends nothing anywhere. Firmware files are read from your disk into the
 The page reads two things besides its own files, both without sending any data:
 
 - `firmware/index.json` and the images under `firmware/`, from the address the page itself comes from.
-- GitHub's list of the release's files (`api.github.com`), only when you choose "Latest release", to compare checksums.
+- GitHub's list of the release's files (`api.github.com`), only when you choose "Latest release" or a "Tested pre-release", to compare checksums.
 
 Its Content-Security-Policy allows exactly these: `connect-src 'self' https://api.github.com`.
 
@@ -144,12 +144,12 @@ node scripts/pin-main.mjs --from DIR --tag v0.4.0-pre.1 --commit 3d2f156fa570df4
 **What the page does.** On load it reads the index. Without one, or with one it cannot use, both choices stay off and say "not available here". With one, each choice shows its version. When you pick one, the page downloads the image for the connected board (for a card in recovery mode: the board you chose), and checks it:
 
 - size and SHA-256 against the index;
-- for a release, the SHA-256 against the one GitHub lists for that release. If GitHub does not answer (offline, rate limit), the image is still used and "File check" says that this second check was skipped;
+- for a release, and for a tested pre-release (which has a tag on GitHub), the SHA-256 against the one GitHub lists for that release. If GitHub does not answer (offline, rate limit) or lists no checksum, the image is still used and "File check" says that this second check was skipped;
 - then the same image checks as a local file. An image that is for another board than the card is not kept.
 
 A download that fails a check is dropped and nothing can be written. The backup gate and the checks before a write are the same as for a file.
 
-The check against the index only catches a damaged download, since both come from the same host. The check against GitHub is the independent one, and main builds do not have it.
+The check against the index only catches a damaged download, since both come from the same host. The check against GitHub is the independent one, and main builds without a tag do not have it.
 
 Tried in headless Chromium 149 with a made-up `firmware/` folder and a simulated card: both choices show their version, the downloads and checksums pass the page's Content-Security-Policy, a wrong checksum in the index blocks the image, and with GitHub out of reach the release is still used and "File check" says so. Not tried yet: the published page, and a real answer from GitHub.
 

@@ -155,6 +155,64 @@ test('a main build is checked against the index only, and GitHub is not asked', 
   assert.deepEqual(asked, ['firmware/main/open_ms2130-9046e9e.bin']);
 });
 
+const PRE = 'v0.4.0-pre.1';
+/** An index whose main build is a pinned pre-release, as scripts/fetch-firmware.mjs writes it from pinned/ */
+function taggedIndex() {
+  const index = makeIndex();
+  index.main = { commit: '3d2f156fa570df46b8dabf25988ec6c53e71ff44', date: '2026-12-28T18:28:22Z', pinned: true, tag: PRE, files: {
+    ms2130: entry(`open_ms2130-${PRE}.bin`, `main/open_ms2130-${PRE}.bin`, M30),
+    ms2131: entry(`open_ms2131-${PRE}.bin`, `main/open_ms2131-${PRE}.bin`, M31) } };
+  return index;
+}
+const taggedSite = (over = {}) => ({
+  [INDEX_URL]: taggedIndex(),
+  [`firmware/main/open_ms2130-${PRE}.bin`]: M30,
+  [`firmware/main/open_ms2131-${PRE}.bin`]: M31,
+  [`${API}/tags/${PRE}`]: githubRelease(PRE, { [`open_ms2130-${PRE}.bin`]: M30, [`open_ms2131-${PRE}.bin`]: M31 }),
+  ...over,
+});
+
+test('a pinned pre-release has a tag, so it is checked against GitHub too', async () => {
+  const index = parseIndex(taggedIndex());
+  const { fetchFn, asked } = fakeFetch(taggedSite());
+  const got = await fetchHosted(index, 'main', 'MS2131', { fetchFn });
+  assert.deepEqual(Buffer.from(got.bytes), Buffer.from(M31));
+  assert.equal(got.version, 'v0.4.0-pre.1, 2026-12-28');
+  assert.equal(got.check, 'Passed. The checksum matches the pre-release on GitHub.');
+  assert.deepEqual(got.notes, []);
+  // by its tag at once: GitHub's "latest" is never a pre-release and would only be called newer
+  assert.deepEqual(asked, [`firmware/main/open_ms2131-${PRE}.bin`, `${API}/tags/${PRE}`]);
+
+  // GitHub has another file under that name: not used
+  const other = taggedSite({ [`${API}/tags/${PRE}`]: githubRelease(PRE, { [`open_ms2131-${PRE}.bin`]: R31 }) });
+  await assert.rejects(fetchHosted(index, 'main', 'MS2131', { fetchFn: fakeFetch(other).fetchFn }),
+    (e) => e instanceof HostedError && /isn't the file GitHub has for v0\.4\.0-pre\.1, so it won't be used/.test(e.message));
+
+  // GitHub does not answer, does not know the tag, or lists no checksum: used, and the check says that it was skipped
+  const cases = {
+    unreachable: [new TypeError('Failed to fetch'), /skipped: GitHub could not be asked \(Failed to fetch\)/],
+    'rate limited': [403, /skipped: GitHub could not be asked \(HTTP 403\)/],
+    'no such tag': [404, /skipped: GitHub could not be asked \(HTTP 404\)/],
+    'no digest listed': [{ tag_name: PRE, assets: [{ name: `open_ms2131-${PRE}.bin`, size: M31.length }] }, /GitHub lists no checksum for this file/],
+  };
+  for (const [name, [answer, note]] of Object.entries(cases)) {
+    const t = fakeFetch(taggedSite({ [`${API}/tags/${PRE}`]: answer }));
+    const skipped = await fetchHosted(index, 'main', 'MS2131', { fetchFn: t.fetchFn });
+    assert.deepEqual(Buffer.from(skipped.bytes), Buffer.from(M31), name);
+    assert.equal(skipped.check, "Passed. The checksum matches this page's list. The second check against GitHub was skipped.", name);
+    assert.match(skipped.notes.join('\n'), note, name);
+    assert.ok(!t.asked.includes(`${API}/latest`), name);
+  }
+
+  // a pinned build of main without a tag is no release on GitHub: not asked, as before
+  const untagged = taggedIndex();
+  delete untagged.main.tag;
+  const plain = fakeFetch(taggedSite({ [INDEX_URL]: untagged }));
+  const main = await fetchHosted(parseIndex(untagged), 'main', 'MS2130', { fetchFn: plain.fetchFn });
+  assert.equal(main.check, "Passed. The checksum matches this page's list.");
+  assert.deepEqual(plain.asked, [`firmware/main/open_ms2130-${PRE}.bin`]);
+});
+
 test('a download that does not match is turned down', async () => {
   const index = parseIndex(makeIndex());
   const flipped = R31.slice();
@@ -328,7 +386,7 @@ test('page: a pinned pre-release is called a tested pre-release and shown by its
   assert.equal(parseIndex(undated).main.label, 'v0.4.0-pre.1');
 
   const card = new SimCard({ pid: 0x2131, kind: 'open' }).load(makeImage(0x2131, { seed: 7 }));
-  const table = { [INDEX_URL]: tagged(), 'firmware/main/open_ms2130-v0.4.0-pre.1.bin': M30, 'firmware/main/open_ms2131-v0.4.0-pre.1.bin': M31 };
+  const table = taggedSite({ [INDEX_URL]: tagged() });
   const { $, asked, pick } = await openPage(table, card);
   try {
     assert.equal($('title-main').textContent, 'Tested pre-release');
@@ -338,7 +396,9 @@ test('page: a pinned pre-release is called a tested pre-release and shown by its
     await $('connect').click();
     await pick('main');
     assert.match($('image-status').textContent, /^Tested pre-release v0\.4\.0-pre\.1, 2026-12-28: open_ms2131-v0\.4\.0-pre\.1\.bin, /);
-    assert.deepEqual(asked, [INDEX_URL, 'firmware/main/open_ms2131-v0.4.0-pre.1.bin'], 'like a main build, GitHub is not asked');
+    assert.equal($('image-check').textContent, 'Passed. The checksum matches the pre-release on GitHub.');
+    assert.deepEqual(asked, [INDEX_URL, 'firmware/main/open_ms2131-v0.4.0-pre.1.bin', `${API}/tags/v0.4.0-pre.1`],
+      'a pre-release has a tag: GitHub is asked for its checksum, by that tag');
   } finally {
     closePage();
   }

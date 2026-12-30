@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The page loads its own files, firmware/ next to them included. The one outside address it may
-     ask is GitHub's release list, for the checksums of a release (src/hosted.js). Nothing is
+     ask is GitHub's release list, for the checksums of a release or pre-release (src/hosted.js). Nothing is
      sent anywhere: firmware files and backups never leave this computer. img-src is for the
      icon. The published site sends the same policy as a header too (_headers), which adds
      frame-ancestors; tests/site.test.js keeps the two alike. -->
@@ -455,7 +455,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="534d", ATTRS{idProduct}=="2130", TAG+="uacc
 
   <footer>
     <p>For MacroSilicon MS2130 and MS2131 capture cards. The page runs entirely in this browser and sends
-      nothing anywhere. For "Latest release" it asks GitHub for the release's checksums.</p>
+      nothing anywhere. For "Latest release" and a "Tested pre-release" it asks GitHub for the release's
+      checksums.</p>
     <ul class="links">
       <li>Firmware project: <a id="link-firmware">open-ms213x</a></li>
       <li>Firmware files: <a id="link-releases">open-ms213x releases</a></li>
