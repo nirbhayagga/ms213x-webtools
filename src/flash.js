@@ -176,7 +176,10 @@ export async function flash(transport, card, fileBytes, opts = {}) {
 
   const t0 = now();
   try {
-    await proto.write(img.d, img.len, keptSerial ? Math.floor(SERIAL_ADDR / PAGE) : null);
+    // The serial number's page first on every MS2131, as in the native tool: also when the number
+    // comes from the file (a backup written to a card that lost its own), so that a break later
+    // in the write cannot cost it again. A page that is blank is skipped anyway.
+    await proto.write(img.d, img.len, target.pid === MS2131 ? Math.floor(SERIAL_ADDR / PAGE) : null);
   } catch (e) {
     const err = new FlashError(
       `${e.message}\nThe card may have no valid image now. Leave it plugged in and try again.`,

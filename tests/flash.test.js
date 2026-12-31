@@ -484,3 +484,24 @@ test('a card in the ROM loader: does its flash hold what looks like an MS2131 se
     await assert.rejects(looksLikeMs2131(x.transport, x.info, x.opts), Refused);
   }
 });
+
+test('an MS2131 without its number gets the number of the file first of all pages', async () => {
+  // What a break after a stock erase leaves: the ROM loader, no number. The backup has it.
+  const file = new Uint8Array(FLASH_LEN).fill(0xff);
+  file.set(makeImage(0x2131, { seed: 3 }));
+  file.set([4, 6, 6, 9, 2, 0, 1, 6], SERIAL_ADDR);
+  const card = new SimCard({ pid: 0x2131, rom: true });
+  card.flash.fill(0xff);
+  const r = await run(flash, card, file, { forced: MS2131 });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.keptSerial, false);
+  assert.match(r.lines.join('\n'), /This card has no serial number in its flash\. Writing the one in the file\./);
+  assert.equal(card.programmed[0], SERIAL_ADDR >> 8, 'the page with the number is the first one written');
+  assert.equal(card.programmed.at(-1), 0, 'and the header page the last');
+  assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], [4, 6, 6, 9, 2, 0, 1, 6]);
+  // An MS2130 has no such page: nothing is moved to the front
+  const other = new SimCard({ pid: 0x2130, rom: true });
+  other.flash.fill(0xff);
+  await run(flash, other, makeImage(0x2130, { seed: 3 }), { forced: MS2130 });
+  assert.equal(other.programmed[0], 1);
+});
