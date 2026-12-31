@@ -1,6 +1,6 @@
 {
   "name": "ms213x-webtools",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browser (WebHID) tools for MS2130 / MS2131 HDMI capture cards with open-ms213x: write firmware, see the status, change settings",
   "license": "MIT",
   "private": true,
