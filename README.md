@@ -192,6 +192,7 @@ On real cards, with ungoogled Chromium 149 on Linux:
 | The "Restart" button; the page reconnects by itself | yes | yes |
 | Write from the stock firmware | yes | no |
 | Write in recovery mode (ROM loader) | yes | no |
+| Recovery mode: the hint that the card is likely an MS2131, the warning with MS2130 chosen, the serial number kept by the write | yes | no |
 | Card status: with a signal, without one, a 2560x1440 input | yes | no |
 | Settings: latency, first copy, "Save as default" | yes | no |
 | Settings: picture shape, HDR, jack level | no | no |
