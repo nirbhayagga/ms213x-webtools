@@ -263,7 +263,7 @@ export const STATES = {
   'status-newer-firmware': {
     about: 'firmware newer than this page: a value it has no name for is shown as its number',
     view: view({ card: OPEN, tools: { ...TOOLS,
-      live: { ...LIVE, clocks: 'Memory value 5, USB bus value 3', firmware: 'Build 9a41c7e2, commit 502, status protocol 23' } } }),
+      live: { ...LIVE, clocks: 'Memory value 5, USB bus value 3', firmware: 'Build 9a41c7e2, commit 502, status protocol 24' } } }),
     open: ['tools', 'live-more'],
   },
   'status-failed': {

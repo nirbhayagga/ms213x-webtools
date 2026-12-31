@@ -357,8 +357,11 @@ const SIZES = [[1920, 1080], [1600, 1200], [1360, 768], [1280, 1024], [1280, 960
 const OLD_SIZES = [[1920, 1080], [1280, 720], [1024, 768], [640, 480]];
 // Status page 9 d3 and d4: [words, the status protocol that has the value]. 273 and 309 MHz are
 // what 2560x1440 at 60 fps runs at (protocol 21); before that the same numbers meant nothing.
+// From protocol 23 the fast USB bus clock is 336 MHz, for 2560x1440 at 60 fps too: value 1 is
+// that, and value 2 is not sent any more.
 const SDRAM_CLOCKS = { 0: ['180 MHz', 16], 1: ['210 MHz', 16], 2: ['282 MHz', 16], 3: ['unknown', 16], 4: ['273 MHz', 21] }; // 3: not locked
 const USB_CLOCKS = { 0: ['250 MHz', 20], 1: ['320 MHz', 20], 2: ['309 MHz', 21] };
+const USB_CLOCKS_23 = { 0: ['250 MHz', 23], 1: ['336 MHz', 23] };
 const clockName = (table, v, proto) => (table[v] && proto >= table[v][1] ? table[v][0] : unknown(v));
 
 const trim = (n, digits) => String(Number(n.toFixed(digits)));
@@ -415,7 +418,7 @@ function clocksText(live) {
   const c = live.clocks;
   if (c.sdram === null) return null;
   const parts = [`Memory ${clockName(SDRAM_CLOCKS, c.sdram, live.proto)}`];
-  if (c.usb !== null) parts.push(`USB bus ${clockName(USB_CLOCKS, c.usb, live.proto)}`);
+  if (c.usb !== null) parts.push(`USB bus ${clockName(live.proto >= 23 ? USB_CLOCKS_23 : USB_CLOCKS, c.usb, live.proto)}`);
   return parts.join(', ');
 }
 

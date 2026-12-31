@@ -52,7 +52,7 @@ function domError(name, message) {
  *               d4. Left out, they are what the firmware would run at (video_want_fast in
  *               src/video_want.c): 210 and 250 MHz, and from protocol 21 on 273 MHz (value 4)
  *               while a 2560x1440 YUY2 stream of more than 40 fps runs on USB 3 from an input of
- *               about 41 to 61 Hz, with the USB bus at 309 MHz (value 2) for inputs above 52 Hz
+ *               about 41 to 61 Hz, with the USB bus at 309 MHz (value 2; from protocol 23: 336 MHz, value 1) for inputs above 52 Hz
  *   stuck       live keys that answer but keep their value, like a setting the card turns down
  *   picture     status page 18 (protocol >= 22): { w, h, topLeft, oneToOne }. Left out, it is the
  *               input's size, in the top-left corner and 1:1 with the native layout, else centred
@@ -203,7 +203,7 @@ export class SimCard {
       const is60 = this.proto >= 21 && st.on && st.frame === 15 && st.format === 1 && st.fps > 40 && this.superSpeed &&
         hz > 40.7 && hz < 61;
       if (this.proto >= 16) p[3] = (this.sdramClock ?? (is60 ? 4 : 1)) | this.sdramTest;
-      if (this.proto >= 20) p[4] = this.usbClock ?? (is60 && hz > 52 ? 2 : 0);
+      if (this.proto >= 20) p[4] = this.usbClock ?? (is60 && hz > 52 ? (this.proto >= 23 ? 1 : 2) : 0);
     } else if (page === 12 && this.proto >= 5) {
       p[0] = this.store;
       p[3] = this.saved[0x01] ?? 0xff;

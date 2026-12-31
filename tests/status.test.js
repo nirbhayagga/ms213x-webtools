@@ -169,14 +169,21 @@ test('the latency line and the clocks, with values newer firmware may send', asy
   assert.equal(await clocks(21, 60, 60, { stream: { on: false, frame: 15, fps: 60 } }), 'Memory 210 MHz, USB bus 250 MHz');
   assert.equal(await clocks(20, 60, 60), 'Memory 210 MHz, USB bus 250 MHz');
   assert.equal(await clocks(21, 30, 60, { sdramClock: 2, usbClock: 1, sdramTest: 0xc0 }), 'Memory 282 MHz, USB bus 320 MHz');
+  // protocol 23: the fast USB bus clock is 336 MHz, for 2560x1440 at 60 fps and for Extreme
+  assert.equal(await clocks(23, 60, 60), 'Memory 273 MHz, USB bus 336 MHz');
+  assert.equal(await clocks(23, 50, 50), 'Memory 273 MHz, USB bus 250 MHz');
+  assert.equal(await clocks(23, 30, 60, { sdramClock: 2, usbClock: 1, sdramTest: 0xc0 }), 'Memory 282 MHz, USB bus 336 MHz');
+  assert.equal(await clocks(23, 30, 60, { usbClock: 2 }), 'Memory 210 MHz, USB bus value 2', 'not sent any more: a number');
+  assert.equal(await clocks(22, 60, 60), 'Memory 273 MHz, USB bus 309 MHz');
   // the two new numbers had no meaning before protocol 21: there they are numbers
   assert.equal(await clocks(20, 30, 60, { sdramClock: 4, usbClock: 2 }), 'Memory value 4, USB bus value 2');
   // every value the two clock bytes can have, on every protocol: a line, never a crash, and a
   // value without a name is shown as its number and not as some clock
   const base = { 0: '180 MHz', 1: '210 MHz', 2: '282 MHz', 3: 'unknown' };
-  for (const proto of [16, ...PROTOS, 22, 255]) {
+  for (const proto of [16, ...PROTOS, 22, 23, 255]) {
     const names = proto >= 21 ? { ...base, 4: '273 MHz' } : base;
-    const usbNames = proto >= 21 ? { 0: '250 MHz', 1: '320 MHz', 2: '309 MHz' } : { 0: '250 MHz', 1: '320 MHz' };
+    const usbNames = proto >= 23 ? { 0: '250 MHz', 1: '336 MHz' }
+      : proto >= 21 ? { 0: '250 MHz', 1: '320 MHz', 2: '309 MHz' } : { 0: '250 MHz', 1: '320 MHz' };
     for (let v = 0; v < 256; v++) {
       const c = await connect({ pid: 0x2131, proto: 20, sdramClock: v & 0x3f, sdramTest: v & 0xc0, usbClock: v });
       const live = await readLive(c.transport);

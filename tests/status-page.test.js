@@ -587,13 +587,13 @@ test('status and settings on simulated cards', async () => {
     assert.equal(p22.unanswered, 0);
 
     // ---- Firmware newer than this page: values without a name are shown as numbers ----
-    const newer = new SimCard({ pid: 0x2131, kind: 'open', proto: 23, cfg: { 0x01: 3 }, sdramClock: 5, usbClock: 3,
+    const newer = new SimCard({ pid: 0x2131, kind: 'open', proto: 24, cfg: { 0x01: 3 }, sdramClock: 5, usbClock: 3,
       stream: { on: true, frame: 15, fps: 60 } });
     await connectTo(newer);
     assert.equal($('live-clocks').textContent, 'Memory value 5, USB bus value 3');
     assert.equal($('live-sending').textContent, 'Streaming: YUY2 2560x1440 at 60 fps');
-    assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 23');
-    assert.equal(STATES['status-newer-firmware'].view.tools.live.firmware.slice(-18), 'status protocol 23', 'above what the page knows');
+    assert.equal($('live-firmware').textContent, 'Build 6bff1cea, commit 412, status protocol 24');
+    assert.equal(STATES['status-newer-firmware'].view.tools.live.firmware.slice(-18), 'status protocol 24', 'above what the page knows');
     assert.equal($('now-latency').hidden, false, 'a value the list has no entry for is said in words');
     assert.equal($('now-latency').textContent, 'value 3');
     assert.equal($('lat-extreme').disabled, false);
