@@ -191,6 +191,8 @@ async function adopt(card, sameCard) {
   state.stale = true;
   state.cardGone = null;
   if (!sameCard) {
+    // A board chosen by hand was chosen for the card that was connected then
+    $('board').value = '';
     state.backupMade = state.backupEmpty = false;
     state.backupFile = state.backupError = null;
     state.verifyResult = null;
@@ -678,9 +680,13 @@ function onFlash() {
   const name = state.image.name;
   // The hint of lookAtRecoveryCard(), said once more where it matters. Still the person's choice.
   const losesSerial = state.info.firmware === 'rom' && state.looksMs2131 === true && target?.pid === 0x2130;
+  // A board chosen by hand against what the card itself says: said again, where it is agreed to
+  const said = state.info.board && target && state.info.board !== target ? state.info.board : null;
   const ok = window.confirm(
     `Write ${name} to the ${target ? target.name : 'card'}?\n\n` +
     "This erases the card first. Don't unplug it or close this tab until the page says it's done." +
+    (said ? `\n\nThe card says it is an ${said.name}. You chose ${target.name}.` +
+      (said.pid === 0x2131 ? ' Writing an MS2131 as an MS2130 erases its serial number.' : '') : '') +
     (losesSerial ? "\n\nThis card's flash holds what looks like an MS2131 serial number. Writing it as an MS2130 erases that number." : ''),
   );
   if (!ok) return undefined;

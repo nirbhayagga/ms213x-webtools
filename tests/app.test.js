@@ -192,11 +192,70 @@ test('an erased flash: nothing is saved, it is no backup, and the box still lets
     half.flash.set([7, 7, 7], 0x4000);
     hid.requestDevice = async () => [half.hidDevice()];
     await $('connect').click();
+    assert.equal($('board').value, '', 'the board chosen for the card before is not kept for this one');
+    $('board').value = 'MS2130';
+    await $('board').fire('change');
     assert.equal($('backup-status').textContent, 'A card in recovery mode has no working firmware to back up. Tick the box to go on.');
     await $('backup').click();
     assert.equal(blobs.length, 1);
     assert.match($('backup-status').textContent, /^Saved as rom-loader-backup-.*not a firmware that can start/);
     assert.equal($('flash').disabled, false, 'a backup that was saved unlocks the write, as before');
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
+test('a board chosen by hand is dropped with the next card, and said again before a write against the card', async () => {
+  const { makePage } = await import('./page.js');
+  const { $ } = makePage();
+  // A card in recovery mode, for which MS2130 is chosen; then a stock MS2131 is connected
+  const rom = new SimCard({ pid: 0x2130, rom: true });
+  rom.flash.fill(0xff);
+  const card = new SimCard({ pid: 0x2131, kind: 'stock' }).load(makeImage(0x2131, { seed: 7 }));
+  const sn = [2, 7, 1, 8, 2, 8, 1, 8];
+  card.flash.set(sn, SERIAL_ADDR);
+  const hid = { requestDevice: async () => [rom.hidDevice()], addEventListener() {} };
+  const confirms = [];
+  let answer = false;
+
+  globalThis.document = { getElementById: $ };
+  globalThis.window = { isSecureContext: true, addEventListener() {}, confirm: (t) => { confirms.push(t); return answer; } };
+  Object.defineProperty(globalThis, 'navigator', { value: { hid }, configurable: true });
+  const createObjectURL = URL.createObjectURL;
+  URL.createObjectURL = () => 'blob:test/1';
+
+  try {
+    await import('../src/app.js?board');
+    await $('connect').click();
+    $('board').value = 'MS2130';
+    await $('board').fire('change');
+    const image = makeImage(0x2130);
+    $('image').files = [{ name: 'for-2130.bin', arrayBuffer: async () => image.buffer.slice(0) }];
+    await $('image').fire('change');
+
+    hid.requestDevice = async () => [card.hidDevice()];
+    await $('connect').click();
+    assert.equal($('card-status').textContent, 'MS2131, running the stock firmware');
+    assert.equal($('board').value, '');
+    await $('backup').click();
+    answer = true;
+    await $('flash').click();
+    assert.match($('result').textContent, /REFUSED: the image is for the MS2130, the card is an MS2131\. Nothing was written\./);
+    assert.ok(card.untouched());
+    assert.deepEqual([...card.flash.subarray(SERIAL_ADDR, SERIAL_ADDR + 8)], sn);
+
+    // Chosen again for this card, it is still the person's choice, and the question says what it costs
+    $('board').value = 'MS2130';
+    await $('board').fire('change');
+    answer = false;
+    confirms.length = 0;
+    await $('flash').click();
+    assert.equal(confirms.length, 1);
+    assert.match(confirms[0], /Write for-2130\.bin to the MS2130\?/);
+    assert.match(confirms[0], /The card says it is an MS2131\. You chose MS2130\. Writing an MS2131 as an MS2130 erases its serial number\./);
+    assert.ok(card.untouched(), 'the answer was no');
   } finally {
     URL.createObjectURL = createObjectURL;
     delete globalThis.document;
