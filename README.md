@@ -6,7 +6,7 @@ A web page that backs up, writes and checks the firmware of MacroSilicon **MS213
 
 It's a port of `open-ms2130-flash`, the flash tool of the [open-ms213x](https://github.com/columna1/open-ms213x) firmware, and runs the same checks before it erases anything. The firmware project was called open-ms2130 until 2026-12-28; its tools and the card's USB name keep the old name.
 
-This is a separate project, not part of open-ms213x and not affiliated with MacroSilicon. I contribute to open-ms213x, but this page is my own and isn't maintained or endorsed by that project. Problems with the page belong here, not in the firmware's issue tracker.
+This is a separate project, not affiliated with MacroSilicon. The open-ms213x README links to it, but it is developed and maintained here, so problems with the page belong in this repository and not in the firmware's issue tracker.
 
 > **Status: early.** The page has backed up, compared and written real MS2130 and MS2131 cards, from open-ms213x, from the stock firmware and in recovery mode, in Chromium on Linux, and an MS2131 on Windows 11. Chrome and Edge themselves, macOS and some settings are untried: see [What has been tried](#what-has-been-tried), and start with a spare card if you have one.
 
