@@ -109,6 +109,7 @@ function compare(got, img, target, verifyOnly) {
  * The loader cannot say which board it is on, and a card written as an MS2130 loses that number.
  * Only the reads a backup starts with: the pin set-up, the first bytes, and the one page the
  * number is in. Nothing is written. Returns true or false and never the number itself.
+ * True for eight digits with erased flash after them.
  * Throws Refused or FlashError like the operations; the caller then has no hint to give.
  */
 export async function looksLikeMs2131(transport, card, opts = {}) {
@@ -116,7 +117,11 @@ export async function looksLikeMs2131(transport, card, opts = {}) {
   if (card.board) throw new Refused('REFUSED: only a card in the ROM loader needs this look.');
   const proto = await begin(transport, card, opts);
   const off = SERIAL_ADDR % PAGE;
-  return isSerial(await proto.read(SERIAL_ADDR - off, PAGE), off);
+  const p = await proto.read(SERIAL_ADDR - off, PAGE);
+  // Erased flash after the number, as on every MS2131 seen so far: no image reaches that far, and
+  // it keeps zero fill or other data on an MS2130 from looking like a number
+  for (let i = 8; i < 16; i++) if (p[off + i] !== 0xff) return false;
+  return isSerial(p, off);
 }
 
 /**

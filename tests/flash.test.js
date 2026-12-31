@@ -460,6 +460,15 @@ test('a card in the ROM loader: does its flash hold what looks like an MS2131 se
   assert.equal(await look(rom), false);
   rom.flash.fill(0xff);
   assert.equal(await look(rom), false);
+  // zero fill, or a number with data after it and not erased flash: no MS2131 seen so far has that
+  rom.flash.fill(0x00, SERIAL_ADDR, SERIAL_ADDR + 16);
+  assert.equal(await look(rom), false, 'zero fill is not a serial number');
+  rom.flash.fill(0xff);
+  rom.flash.set([0, 1, 2, 3, 4, 5, 6, 9], SERIAL_ADDR);
+  rom.flash[SERIAL_ADDR + 15] = 0x00;
+  assert.equal(await look(rom), false, 'data after the number');
+  rom.flash[SERIAL_ADDR + 15] = 0xff;
+  assert.equal(await look(rom), true);
   // only one page is read for it, after the pin set-up and the first bytes
   const counted = new SimCard({ rom: true });
   counted.flash.fill(0xff);
