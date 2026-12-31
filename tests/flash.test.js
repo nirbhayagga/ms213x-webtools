@@ -505,3 +505,16 @@ test('an MS2131 without its number gets the number of the file first of all page
   await run(flash, other, makeImage(0x2130, { seed: 3 }), { forced: MS2130 });
   assert.equal(other.programmed[0], 1);
 });
+
+test('a header with no code is not an image', async () => {
+  // 3C C3 and zeros: code length 0, and both checksums of nothing are 0
+  const empty = new Uint8Array(0x34);
+  empty[0] = 0x3c; empty[1] = 0xc3;
+  const card = new SimCard({ pid: 0x2130, rom: true });
+  card.flash.fill(0xff);
+  for (const op of [flash, verify]) {
+    await assert.rejects(run(op, card, empty, { forced: MS2130 }),
+      /not a firmware image, or damaged \(header, length or checksums\): the header says that there is no code/);
+  }
+  assert.ok(card.untouched());
+});

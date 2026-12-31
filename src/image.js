@@ -13,6 +13,8 @@ import { VID, HEADER_LEN, FLASH_LEN, S_IMAGE_LEN, BUF_LEN, boardByPid, Refused }
 export function imageProblem(d, len, s) {
   if (len < HEADER_LEN + 4) return 'too short';
   if (d[0] !== 0x3c || d[1] !== 0xc3) return 'it does not start with 3C C3';
+  // A header and two checksums with nothing between them pass both sums (all of it can be zero)
+  if (!s && !(d[2] | d[3])) return 'the header says that there is no code';
   const n = s ? S_IMAGE_LEN : HEADER_LEN + ((d[2] << 8) | d[3]) + 4;
   if (n > len) return `the header says ${n} bytes, the file has ${len}`;
   let h = 0;
